@@ -338,6 +338,7 @@ def grad_decent(alpha, max_number_of_steps, error_tolerence, initial_theta, h, s
     mask = results[:, 0] > 0
     return results[mask, :], True
 
+'''
 _, initial_theta = generate_cong(327)
 initial_theta = 2*np.pi*initial_theta
 
@@ -395,3 +396,4 @@ plt.xlabel("x")
 plt.ylabel("y")
 plt.title(f"Ground state probability density of the wavefunction (projected on x-y plane)\nFor minimised theta = {optimal_theta:.4f}")
 plt.show()
+'''
