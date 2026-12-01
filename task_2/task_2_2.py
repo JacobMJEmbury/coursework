@@ -3,7 +3,6 @@
 # METROPOLIS SAMPLING: This could work better i think, we don't need to worry about the normalising of pdf - this is a benifit as it basically spreads over infinity and we make approx as with the rejection method if we dont intergrate over all bounds...
 
 import numpy as np
-seeds = [1, 2, -1, -2]
 
 def hermite(n, x):
     if n == 0:
@@ -46,8 +45,6 @@ def generate_cong(I_n, a = 1664525, c = 1013904223, m = 2**(32)):
 def guassian(x, mu, sigma, A=1): # Define A = 1 so can be directly compared to the probability...
     return A*np.exp(-(x-mu)**2/(2*sigma**2))
 
-
-
 # Define a guassian with rejection sampling...
 # Run a test on the sigma to determine optimum step size...
 
@@ -67,7 +64,7 @@ def sampling_guassian(I_prev, mu, sigma):
         # Recursively call the function again if it fails until we get a valid sample for the gaussian...
         return sampling_guassian(I_p_new, mu, sigma)
 
-def metropolis_step(n, x, I_prev, sigma, N_burn, total_counts = 0, accepted_counts = 0):
+def metropolis_step(n, x, I_prev, sigma, N_burn, total_counts, accepted_counts, count_index):
     x_dash, I_x_n = sampling_guassian(I_prev, mu=x, sigma=sigma)
 
     P = P_x(n, x)
@@ -75,19 +72,19 @@ def metropolis_step(n, x, I_prev, sigma, N_burn, total_counts = 0, accepted_coun
 
     frac = P_dash / P
 
-    total_counts += 1
+    total_counts[count_index] += 1
 
     if frac >= 1:
         x = x_dash
-        if total_counts >= N_burn:
-            accepted_counts += 1
+        if total_counts[count_index] >= N_burn:
+            accepted_counts[count_index] += 1
         return x, I_x_n, total_counts, accepted_counts
     else:
         I_u_n, u = generate_cong(I_x_n)
         if u < frac:
             x = x_dash
-            if total_counts >= N_burn:
-                accepted_counts += 1
+            if total_counts[count_index] >= N_burn:
+                accepted_counts[count_index] += 1
             return x, I_u_n, total_counts, accepted_counts
         else:
             x = x
@@ -98,7 +95,7 @@ def trap_intergration(xs, ys): # POINTS HAS FORM HERE x, y(x)
     h = (xs[1] - xs[0]) # Assume equal h
     return h*(-0.5*(ys[-1] + ys[0]) + np.sum(ys))
 
-def generate_N_metropolis_points(N, N_burn, sigma, n, x0, I_prev, total_counts = 0, accepted_counts = 0):
+def generate_N_metropolis_points(N, N_burn, sigma, n, x0, I_prev, total_counts, accepted_counts, count_index):
     x_samples = np.zeros((N))
     x = x0
 
@@ -107,7 +104,7 @@ def generate_N_metropolis_points(N, N_burn, sigma, n, x0, I_prev, total_counts =
 
     for point in range(0, N):
 
-        x, I_new, total_counts, accepted_counts = metropolis_step(n, x, I_prev, sigma, N_burn, total_counts, accepted_counts)
+        x, I_new, total_counts, accepted_counts = metropolis_step(n, x, I_prev, sigma, N_burn, total_counts, accepted_counts, count_index)
         I_prev = I_new
         x_samples[point] = x
 
@@ -122,35 +119,40 @@ print(sol[max], sol[min])
     
 '''
 
+# This is done for mulitple seeds - so starting the random congruent generator at different points... This is done so chains are indendendant of eachother... Doing multiple metropolis step walks, with each there own chain...
+# Chains are independant because we take every 20th point...
 # Note: N needs to be 20x larger than actual N as to avoid correlation we only take the 20th value every time...
-def generate_samples(N_burn, index, sigma, n, x0, seeds, N=220000): # Function to generate independant samples
-    total_counts = 0
-    accepted_counts = 0
+def generate_samples(N_burn, index, sigma, n, x0, seeds, N): # Function to generate independant samples
+    total_counts = np.zeros(len(seeds))
+    accepted_counts = np.zeros(len(seeds))
     samples = []
 
-    for seed in seeds:
-        sample, total_counts, accepted_counts = generate_N_metropolis_points(N, N_burn=N_burn, sigma=sigma[index, 0], n=n, x0 = x0, I_prev=seed, total_counts=total_counts, accepted_counts=accepted_counts)
+    for count_index, seed in enumerate(seeds):
+        sample, total_counts, accepted_counts = generate_N_metropolis_points(N, N_burn=N_burn, sigma=sigma[index, 0], n=n, x0 = x0, I_prev=seed, total_counts=total_counts, accepted_counts=accepted_counts, count_index = count_index)
         samples.append(sample[::20]) # Take every 20th sample for more non-correlated random samples
+        # NOTE: Metropolis sampling is correlated - so we must space our samples out so there is no correlation between them to get a more truely random sampling from the distribution...
 
-    sigma[index, 1] = (accepted_counts/(total_counts-N_burn))
+    sigma[index, 1] = np.mean(accepted_counts/(total_counts-N_burn)) # Mena over all seeds for acceptance rates
+    #print("Acceptance for seed:", seeds, "is", (accepted_counts/(total_counts-N_burn)), "with a mean of ", np.mean((accepted_counts/(total_counts-N_burn))), "and an std ", np.std(accepted_counts/(total_counts-N_burn)))
+
     samples = np.concatenate(samples)
 
     return samples, sigma
 
-
-def optimise_sigma(N_burn, n, x0, seeds):
+def optimise_sigma(N_burn, n, x0, seeds, N):
     sigma = np.zeros((50, 2))
     sigma[:, 0] = np.linspace(0.5, 5, 50) # 50 points for sigma between 0.5 and 5...
     
     for index in range(0, len(sigma[:, 0])):
-        _, sigma = generate_samples(N_burn, index, sigma, n, x0, seeds)
+        _, sigma = generate_samples(N_burn, index, sigma, n, x0, seeds, N)
     # We now have complete dataset for sigma...
 
+    # Look for reference for the 44% in the optimise_sigma function.
     # Return the value of sigma with the acceptance rate closest to 44%
-    return sigma[np.argmin(np.abs(sigma[:, 1] - 0.44)), 0], sigma
+    return sigma[np.argmin(np.abs(sigma[:, 1] - 0.44)), 0], sigma # returns the BEST sig, the whole scan table of sig by acc rate
 
 
-def check_samples_confirm(N_burn, sigma_single, n, x0, seeds):
+def check_samples_confirm(N_burn, sigma_single, n, x0, seeds, N):
     N_bins = 100
     bins = np.zeros((N_bins, 2))
 
@@ -162,7 +164,7 @@ def check_samples_confirm(N_burn, sigma_single, n, x0, seeds):
     # sigma is a 2D array with dimensions (1,2) - so index = 0 when calling generate samples here...
     sigma = np.zeros((1, 2))
     sigma[0, 0] = sigma_single
-    samples, _ = generate_samples(N_burn=N_burn, index=0, sigma=sigma, n=n, x0=x0, seeds=seeds)
+    samples, _ = generate_samples(N_burn=N_burn, index=0, sigma=sigma, n=n, x0=x0, seeds=seeds, N=N)
 
     # Put number of values into bins...
     for val in samples:
@@ -205,6 +207,8 @@ def check_samples_confirm(N_burn, sigma_single, n, x0, seeds):
 
     The number 5 is popularised by statistician cochran in 50's
 
+    # FOR THIS sigma_2 to be true - the samples need to be truely independant... So the 20 thinning is required...
+
     '''
 
     #print(E>=5) This makes a mask...
@@ -218,23 +222,22 @@ def check_samples_confirm(N_burn, sigma_single, n, x0, seeds):
 
     return red_chi_sq
 
-
-def confirm_samples_for_each_n(sigmas_optimised, seeds):
+def confirm_samples_for_each_n(sigmas_optimised, seeds, x0, N_burn, N):
     red_chi_sqs_by_sig = np.zeros((5, 3))
     red_chi_sqs_by_sig[:, 0] = np.array([0, 1, 2, 3, 4])
     red_chi_sqs_by_sig[:, 1] = sigmas_optimised
     for n in [0,1,2,3,4]:
-        red_chi_sqs_by_sig[n, 2] = check_samples_confirm(N_burn=2000, sigma_single=sigmas_optimised[n], n=n, x0=1.5, seeds=seeds)
-        print("For the n="+str(n),"we get the red chi squared to be:",red_chi_sqs_by_sig[n, 2])
+        red_chi_sqs_by_sig[n, 2] = check_samples_confirm(N_burn=N_burn, sigma_single=sigmas_optimised[n], n=n, x0=x0, seeds=seeds, N=N)
+        #print("For the n="+str(n),"we get the red chi squared to be:",red_chi_sqs_by_sig[n, 2])
 
     return red_chi_sqs_by_sig
 
-def optimise_sigma_for_each_n(seeds):
+def optimise_sigma_for_each_n(seeds, N, x0, N_burn):
     sigmas_optimised = np.zeros((5))
     sigmas = np.zeros((50, 2, 5))
     for n in [0,1,2,3,4]:
-        sigmas_optimised[n], sigma = optimise_sigma(N_burn=2000, n=n, x0=1.5, seeds=seeds)
-        print("For the n="+str(n),"we get the optimised sigma to be:",sigmas_optimised[n])
+        sigmas_optimised[n], sigma = optimise_sigma(N_burn=N_burn, n=n, x0=x0, seeds=seeds, N=N)
+        #print("For the n="+str(n),"we get the optimised sigma to be:",sigmas_optimised[n])
         sigmas[:, :, n] = sigma
     return sigmas_optimised, sigmas
 
@@ -242,9 +245,9 @@ def optimise_sigma_for_each_n(seeds):
 
 # NOTE: The last bit of the first bullet point of 2.2 is moved into task_2_2_ext.py as it would cause code to run for like 30 mins...
 
-def generateData(sigmas_optimised, n, no_of_points=10000):
+def generateData(sigmas_optimised, n, seeds, no_of_points, x0, N_burn):
     points = np.zeros((no_of_points))
-    points, _ = generate_samples(N_burn=2000, index=n, sigma=sigmas_optimised, n=n, x0=1.5, seeds = seeds, N=(int(no_of_points*20/4))) # NOTE: x20 as we only sample every 20 points, x4 as we have 4 seperate seeds which we iterate through as well
+    points, _ = generate_samples(N_burn=N_burn, index=n, sigma=sigmas_optimised, n=n, x0=x0, seeds = seeds, N=(int(no_of_points*20/len(seeds))+N_burn)) # NOTE: x20 as we only sample every 20 points, x4 as we have 4 seperate seeds which we iterate through as well
     return points
 
 def central_difference_5_points(n, x, h):
@@ -255,66 +258,120 @@ def central_difference_5_points(n, x, h):
     y_minus_2h = psi(n, x-2*h)
     y = psi(n, x)
 
-    y_double_d = (-(15/6)*y + (4/3)*(y_plus_h+y_minus_h) - (1/12)*(y_plus_2h+y_minus_2h))/h**2
+    y_double_d = (-(30)*y + (16)*(y_plus_h+y_minus_h) - (y_plus_2h+y_minus_2h))/(12*h**2)
 
     return y_double_d
 
-def find_local_energies(sigmas_optimised, n, h):
-    points = generateData(sigmas_optimised, n)
+def find_local_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn):
+    points = generateData(sigmas_optimised, n, seeds, no_of_points, x0, N_burn)
     double_d = central_difference_5_points(n, points, h)
     local_Es = (-1/2) * (1/psi(n, points)) * double_d + (1/2) * (points)**2
     return local_Es
 
-def average_energies(sigmas_optimised, n, h):
-    local_Es = find_local_energies(sigmas_optimised, n, h)
+def average_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn):
+    local_Es = find_local_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn)
     E_expected = (n+(1/2))
     E_obtained = (1/(len(local_Es)))*np.sum(local_Es)
     return E_expected, E_obtained
 
-def find_mean_and_std(sigmas_opt, n, h):
+def find_mean_and_std(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn):
     Es = np.zeros((1, 3)) # [expected, obtained, stat_err]
 
     # Mean energy
-    Es[0, 0], Es[0, 1] = average_energies(sigmas_opt, n, h)
+    Es[0, 0], Es[0, 1] = average_energies(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
 
-    local_enegies = find_local_energies(sigmas_opt, n, h)
+    local_enegies = find_local_energies(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
 
     # Statistical Err (chapter 11 notes...)
     sample_varience = (1/(len(local_enegies)-1))*np.sum((local_enegies - Es[0, 1])**2)
     varience_of_mean = sample_varience*(1/(len(local_enegies)))
-    Es[0, 2] = np.sqrt(varience_of_mean)
+    Es[0, 2] = np.sqrt(varience_of_mean) # When finding the error with the sig/sqrt(N) we assume indpenendant samples - another reason for the :20 thinning...!
     return Es
 
 
-'''
-# LOAD IN CONTENT:
-# FOR LOADING CONTENT BACK INTO ORIGINAL FORM:
 
-import os
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+# 10 randomly generated uncorrelated numbers...
+seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, 89, 39, -78, 51, 8, -92, -93, -77, -45]
 
-sigmas_optimised = np.loadtxt(os.path.join(path, "sigmas_optimised.txt"))
-red_chi_sqs_by_sig = np.loadtxt(os.path.join(path, "red_chi_sqs_by_sig.txt"))
-sigmas = np.loadtxt(os.path.join(path, "sigmas.txt")).reshape(-1, 2, 5)
+# Number of points
+no_of_points = 10000 # So we have N_burn of about 20% of the points... We also burn 20% of all of these 
 
-# Finish the next 2 bullet points...
+# x0 - the initial starting point for x for the metropolis walk...
+x0 = -1.5
 
-# Sample 10,000 points...
-seeds = [1, 2, -1, -2]
+# N_burn - how many points we get rid of at the start... 
+N_burn = 2000
 
-# This is for the 5point - this was found in task_2_1
-h_optimised = 0.0026146732118010867 
-sigmas_opt = np.zeros((len(sigmas_optimised), 2))
-sigmas_opt[:, 0] = sigmas_optimised
+# Run for optimised sig:
+# -> Plot graphs for % acceptance each n and show the graph with the dotted line from 44% to each sigma
 
-Es = np.zeros((5, 3))
+# Adjust for the 1:20 and the number of seeds to consider...
+N = (int(no_of_points*20/len(seeds))+N_burn)
+
+sigmas_optimised, sigmas = optimise_sigma_for_each_n(seeds, N, x0, N_burn)
+
+import matplotlib.pyplot as plt
+
+# Need to plot the dotted lines for the 44% acceptance rate...
+
+# Just get 3 cols for each of the lines for each order we plot...
+colours = ["red", "green", "blue", "purple", "pink"]
+
+for n in range(5):
+    best_sig = sigmas_optimised[n]
+    lab = str("n = " + str(n) + " with optimal sigma = " + str(round(best_sig, 2)))
+    plt.plot(sigmas[:, 0, n], 100*sigmas[:, 1, n], label=lab, color = colours[n])
+    plt.plot([0.5, best_sig], [44, 44], color = 'grey', linestyle = "dashed")
+    plt.plot([best_sig, best_sig], [0, 44], color = colours[n], linestyle = "dashed")
+
+plt.grid()
+plt.xlim(0.5, 5)
+plt.ylim(0, 80)
+plt.xlabel("Sigma (dimensionless)")
+plt.ylabel("Acceptance Rate (%)")
+plt.title("Acceptance Rate by Sigma Step Size")
+plt.legend()
+plt.savefig("figure_final.png", dpi=300, bbox_inches="tight")
+#plt.show()
+
+print(sigmas_optimised)
+
+N_red_chi = 202000 # subtract from the 2000 burn in and divide by 20 for the number of samples... so we get 10000 x 10 vals for this
+
+# Reduced chi squared test confirmation across seeds - quote these for each n?
+
+red_chi_sqs_by_sig = confirm_samples_for_each_n(sigmas_optimised, seeds, x0, N_burn, N_red_chi)
+
+# n , sig optimised, red_chi sq
+print(red_chi_sqs_by_sig)
+
+sigmas_opt = red_chi_sqs_by_sig[:, 1:3]
+
+# Load in the optimal h -><<<>>> TAKEN FROM TASK 2_1!!!
+# Slopes show is 4th order... h size: 0.0026146732118010867 error: 3.928972974742706e-11
+h = 0.0026146732118010867
+
+# EVALUATE Get the average of the local energies with the err...!
+
+energy_data = []
+for n in [0, 1, 2, 3, 4]:
+    energy_data.append(find_mean_and_std(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn))
+
+# E_expected, E_obtained, E_err from obtained
+print(energy_data)
+
+# Check for difference in the expected and obtained vs the error...
+
+energy_data = np.array(energy_data).squeeze()
+
+# Obtained - expected...
+diff = (energy_data[:, 1] - energy_data[:, 0])
+
+multiple = diff/energy_data[:, 2]
 
 for n in [0, 1, 2, 3, 4]:
-    Es[n, :] = find_mean_and_std(sigmas_opt, n, h_optimised)
-    print("ACTUAL:",Es[n, 0], "    OBTAINED:", Es[n,1], "    ERROR:", Es[n, 2])
+    print("We got the error", energy_data[n, 2], "for n = ", n, "with an actual difference of", diff[n], "hence the diff = multiple x actual_error where multiple is...", multiple[n])
 
-    if (np.abs(Es[n, 2]) >= np.abs(np.float64(Es[n, 0]-Es[n, 1]))):
-        print("Inside error bounds! (by: ", np.abs(Es[n, 2] - np.float64(Es[n, 0]-Es[n, 1])), ")")
+# check errors for this... Look at bias...
 
-print(Es)
-'''
+# Diff IS negitive - the expected should be bigger than it should be if the bias of the 5 point is correct i calced from theory...

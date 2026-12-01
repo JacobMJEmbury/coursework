@@ -2,6 +2,25 @@
 # Choose n = 0 for ease...
 # Hence psi = (1)exp[-x**2/2]
 
+
+'''
+Take the n = 0 ground state and then found the 2nd derivitive numerically 3 diff ways (forward, central 3 point, central 5 point)
+Errors cancel for the central difference ones - look at proof...
+Find the local energy of the ground state (n=0) - then average over this for linspace x values from -4 to 4 over 1000 points
+We compared this local energy at each x value to the actual value at n = 0 which is 0.5
+Then averaged over the error in the 1000 points
+Plotted this on Log log axis and obtained the V curves...
+We found the gradient of the strait part on the right - this is each methods order...
+We found the minimum of the V
+We found the 5 point central diff had the lowest error average and chose to use this method in further calcs with the optimial h being ____
+
+On the right each sloped the same - this was because of truncation error...
+-> As we decrease h - we get a smaller truncation error which goes down quicker for the 5 point - until we reach the turning point
+-> Turning point is where smaller truncation error we obtain from decreasing h is then starts to be overpowered the subtraction of nearly equal things in the numerator - then by dividing by a very small number squared yeilds an increase in the round off error (10**-16 - double precision)...
+-> each psi carries round off of 10**-16... By dividing by h**2 we multiply this 10**-16 error by the 1/h**2 means this increases as we decrease h on the order of -2...
+
+'''
+
 import numpy as np
 import matplotlib.pyplot as plt
 # choose x in range [-4, 4] as on desmos we get most of distribution that has non-negligable gradient in this region 
@@ -49,7 +68,7 @@ def central_difference_5_points(x, h):
     y_minus_2h = psi(x-2*h)
     y = psi(x)
 
-    y_double_d = (-(15/6)*y + (4/3)*(y_plus_h+y_minus_h) - (1/12)*(y_plus_2h+y_minus_2h))/h**2
+    y_double_d = (-(30)*y + (16)*(y_plus_h+y_minus_h) - (y_plus_2h+y_minus_2h))/(12*h**2)
 
     return y_double_d
 
@@ -87,12 +106,15 @@ for index, method in enumerate(methods):
     '''
 
 # Plot the 3 curves on one axis and describ them...
-max = len(errors[:, 0])#-100
-plt.loglog(hs[:max], errors[:max, 0], label="Forward difference")
-plt.loglog(hs, errors[:, 1],  label="Central difference (3 points)")
-plt.loglog(hs, errors[:, 2], label="Central difference (5 points)")
+max = len(errors[:, 0])
+plt.title("Finite Difference Method Error in Local Energy for Dependance on h")
+plt.loglog(hs[:max], errors[:max, 0], color = "red", label="Forward difference")
+plt.loglog(hs, errors[:, 1],  color = "blue", label="Central difference (3 points)")
+plt.loglog(hs, errors[:, 2], color = "green", label="Central difference (5 points)")
 plt.xlabel("Log(h)")
 plt.ylabel("Log(errors)")
+plt.grid()
+plt.legend()
 plt.show()
 
 
@@ -102,7 +124,7 @@ plt.show()
 # |--> Central Difference (3 points) = O(h**2) = (h**2/12) * f''''
 # |--> Central Difference (5 points) = O(h**4) = (-1/90)*(h**4)* f''''''
 
-# -> This means as the h decreases, the log_10(h) should scale linearly with h with a gradient of the indicie of each of em'
+# -> This means as the h decreases, the log_10(h) should scle linearly with h with a gradient of the indicie of each of em'
 
 ''' FROM PRINT STATEMENT ABOVE:
 METHOD:  <function forward_difference at 0x10b20f600> h size: 3.93182875570577e-06 error: 1.3329416041639674e-05
@@ -135,6 +157,7 @@ def determine_gradient(h, errs):
 for i in range(0,3):
     print("The", methods[i], "has error O(h**" + str(determine_gradient(hs, errors[:, i])) + ")")
 
+# Fit only the clearly linear sec - this is because we observe curving 
 max = (np.argmin(errors[:, 2])) - 50
 errs = np.log10(errors[0:max, 2])
 h = np.log10(hs[0:max])
