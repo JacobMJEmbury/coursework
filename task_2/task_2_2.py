@@ -220,14 +220,16 @@ def check_samples_confirm(N_burn, sigma_single, n, x0, seeds, N):
 
     red_chi_sq = (1/(mask.sum()-1))*np.sum(((bins[mask, 1] - E[mask])**2)/(sigma_2[mask]))
 
-    return red_chi_sq
+    return red_chi_sq, bins, E # red_chi_sq, Expected, Obtained...
+
+
 
 def confirm_samples_for_each_n(sigmas_optimised, seeds, x0, N_burn, N):
     red_chi_sqs_by_sig = np.zeros((5, 3))
     red_chi_sqs_by_sig[:, 0] = np.array([0, 1, 2, 3, 4])
     red_chi_sqs_by_sig[:, 1] = sigmas_optimised
     for n in [0,1,2,3,4]:
-        red_chi_sqs_by_sig[n, 2] = check_samples_confirm(N_burn=N_burn, sigma_single=sigmas_optimised[n], n=n, x0=x0, seeds=seeds, N=N)
+        red_chi_sqs_by_sig[n, 2], _, _ = check_samples_confirm(N_burn=N_burn, sigma_single=sigmas_optimised[n], n=n, x0=x0, seeds=seeds, N=N)
         #print("For the n="+str(n),"we get the red chi squared to be:",red_chi_sqs_by_sig[n, 2])
 
     return red_chi_sqs_by_sig
@@ -329,9 +331,9 @@ plt.xlim(0.5, 5)
 plt.ylim(0, 80)
 plt.xlabel("Sigma (dimensionless)")
 plt.ylabel("Acceptance Rate (%)")
-plt.title("Acceptance Rate by Sigma Step Size")
+#plt.title("Acceptance Rate by Sigma Step Size")
 plt.legend()
-plt.savefig("figure_final.png", dpi=300, bbox_inches="tight")
+plt.savefig("figure_2_2.png", dpi=300, bbox_inches="tight")
 #plt.show()
 
 print(sigmas_optimised)
@@ -344,6 +346,35 @@ red_chi_sqs_by_sig = confirm_samples_for_each_n(sigmas_optimised, seeds, x0, N_b
 
 # n , sig optimised, red_chi sq
 print(red_chi_sqs_by_sig)
+
+colours = ["red", "green", "blue", "purple", "pink"]
+
+# This is for the 5 plot figure - needs to be arr so we get 2 rows of 2 cols of plots and then one bigg plot for n=4 at the end,
+fig = plt.figure(figsize=(7, 4.8))
+axes = [plt.subplot2grid((3, 2), (0, 0)), plt.subplot2grid((3, 2), (0, 1)), plt.subplot2grid((3, 2), (1, 0)), plt.subplot2grid((3, 2), (1, 1)), plt.subplot2grid((3, 2), (2, 0), colspan=2)]
+
+for n in [0, 1, 2, 3,4]:
+    _, bins, E, = check_samples_confirm(N_burn=N_burn, sigma_single=sigmas_optimised[n], n=n, x0=x0, seeds=seeds, N=N_red_chi)
+
+    lab = str("n = " + str(n))
+    axes[n].bar(bins[:, 0], bins[:, 1], width=(bins[1, 0] - bins[0, 0]), label=lab, color = colours[n])
+    axes[n].plot(bins[:, 0], E, color = "black")
+    axes[n].grid()
+
+    # Not great but good enough... probs...
+    if n <= 1:
+        axes[n].set_xlim([-3, 3])
+    else:
+        axes[n].set_xlim([-4, 4])
+    
+    axes[n].set_xlabel("x (dimensionless)", fontsize = 10)
+    axes[n].set_ylabel("Counts", fontsize = 10)
+    axes[n].set_title(lab, fontsize = 12)
+    axes[n].tick_params(labelsize=9)
+
+fig.tight_layout()
+fig.savefig("figure_2_2_hist.png", dpi=300, bbox_inches="tight")
+
 
 sigmas_opt = red_chi_sqs_by_sig[:, 1:3]
 
@@ -375,3 +406,23 @@ for n in [0, 1, 2, 3, 4]:
 # check errors for this... Look at bias...
 
 # Diff IS negitive - the expected should be bigger than it should be if the bias of the 5 point is correct i calced from theory...
+
+'''
+
+[1.69387755 1.96938776 2.06122449 2.15306122 2.24489796]
+
+[[0.         1.69387755 1.0826096 ]
+ [1.         1.96938776 1.09259277]
+ [2.         2.06122449 1.16893271]
+ [3.         2.15306122 0.95843539]
+ [4.         2.24489796 0.96312835]]
+
+[array([[5.00000000e-01, 5.00000000e-01, 1.63034428e-13]]), array([[1.50000000e+00, 1.50000000e+00, 2.71111671e-13]]), array([[2.50000000e+00, 2.50000000e+00, 3.62326762e-13]]), array([[3.50000000e+00, 3.50000000e+00, 6.72393273e-13]]), array([[4.50000000e+00, 4.50000000e+00, 1.14075898e-12]])]
+
+We got the error 1.6303442790646192e-13 for n =  0 with an actual difference of -1.9734214262712158e-13 hence the diff = multiple x actual_error where multiple is... -1.2104323311413898
+We got the error 2.7111167062138077e-13 for n =  1 with an actual difference of -3.4665603720895888e-12 hence the diff = multiple x actual_error where multiple is... -12.786466787447122
+We got the error 3.623267618479513e-13 for n =  2 with an actual difference of -1.2859491249628263e-11 hence the diff = multiple x actual_error where multiple is... -35.49141991069566
+We got the error 6.723932729754372e-13 for n =  3 with an actual difference of -2.98001623377786e-11 hence the diff = multiple x actual_error where multiple is... -44.319542647874194
+We got the error 1.1407589754956485e-12 for n =  4 with an actual difference of -6.264411211986953e-11 hence the diff = multiple x actual_error where multiple is... -54.91441528448311
+
+'''

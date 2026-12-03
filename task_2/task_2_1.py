@@ -107,7 +107,7 @@ for index, method in enumerate(methods):
 
 # Plot the 3 curves on one axis and describ them...
 max = len(errors[:, 0])
-plt.title("Finite Difference Method Error in Local Energy for Dependance on h")
+#plt.title("Finite Difference Method Error in Local Energy for Dependance on h")
 plt.loglog(hs[:max], errors[:max, 0], color = "red", label="Forward difference")
 plt.loglog(hs, errors[:, 1],  color = "blue", label="Central difference (3 points)")
 plt.loglog(hs, errors[:, 2], color = "green", label="Central difference (5 points)")
@@ -115,7 +115,7 @@ plt.xlabel("Log(h)")
 plt.ylabel("Log(errors)")
 plt.grid()
 plt.legend()
-plt.show()
+plt.savefig("figure_2_1.png", dpi=300, bbox_inches="tight")
 
 
 # Things of note from these graphs:
