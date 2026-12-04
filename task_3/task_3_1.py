@@ -2,11 +2,11 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-# Ill just make theta = pi for testing... NOTE this!!!
-
+# New polar state
 def psi(theta, r):
     return np.exp(-theta*r)
 
+# Return r form the vector (x, y, z)
 def cart_to_polar(r_vector):
     return np.sqrt((r_vector[0]**2 + r_vector[1]**2 + r_vector[2]**2))
 
@@ -18,6 +18,8 @@ def Prob(theta, r):
     return np.abs(psi(theta, r))**2
 
 # Linear congruential generator... (wikipedia table used to selct... https://en.wikipedia.org/wiki/Linear_congruential_generator)
+# -> Actual ref here is from numerical recipies...
+
 def generate_cong(I_n, a = 1664525, c = 1013904223, m = 2**(32)):
     # I_n is the prev value
     # a is the multiplier
@@ -31,9 +33,6 @@ def generate_cong(I_n, a = 1664525, c = 1013904223, m = 2**(32)):
 
 def guassian(x, mu, sigma, A=1): # Define A = 1 so can be directly compared to the probability...
     return A*np.exp(-(x-mu)**2/(2*sigma**2))
-
-# Define a guassian with rejection sampling...
-# Run a test on the sigma to determine optimum step size...
 
 def sampling_guassian(I_prev, mu, sigma):
     # Define the range for the guassian over range_min_max
@@ -50,7 +49,6 @@ def sampling_guassian(I_prev, mu, sigma):
     else:
         # Recursively call the function again if it fails until we get a valid sample for the gaussian...
         return sampling_guassian(I_p_new, mu, sigma)
-
 
 # NOTE: Now r_pos is a 3D vector (x,y,z) and so is sigma, and so is counts for each respective dimension...
 def metropolis_step(theta, r_pos, I_prev, sigma, N_burn, total_counts = 0, accepted_counts = 0):
@@ -96,39 +94,30 @@ def generate_N_metropolis_points(N, N_burn, sigma, I_prev, theta, r_pos0, total_
     return samples[N_burn:], total_counts, accepted_counts # Clip the burn
 
 # Note: N needs to be 20x larger than actual N as to avoid correlation we only take the 20th value every time...
-def generate_samples(N_burn, sigma, theta, r_pos0, seeds, N=220000): # Function to generate independant samples
-    total_counts = 0
-    accepted_counts = 0
+def generate_samples(N_burn, sigma, theta, r_pos0, seeds, N=220000, thinning_factor=20): # Function to generate independant samples
+    total_counts = np.zeros(len(seeds))
+    accepted_counts = np.zeros(len(seeds))
     samples = []
-
-    for seed in seeds:
-        sample, total_counts, accepted_counts = generate_N_metropolis_points(N=N, N_burn=N_burn, sigma=sigma, I_prev=seed, theta=theta, r_pos0=r_pos0, total_counts=total_counts, accepted_counts=accepted_counts)
-        samples.append(sample[::20]) # Take every 20th sample for more non-correlated random samples
+    
+    for i, seed in enumerate(seeds):
+        sample, total_counts[i], accepted_counts[i] = generate_N_metropolis_points(N=N, N_burn=N_burn, sigma=sigma, I_prev=seed, theta=theta, r_pos0=r_pos0, total_counts=0, accepted_counts=0)
+        samples.append(sample[::thinning_factor]) # Take every 20th sample for more non-correlated random samples
 
     samples = np.concatenate(samples)
-    acceptance_rate_for_sigma_vector = (accepted_counts/(total_counts-N_burn))
+    acceptance_rate_for_sigma_vector = np.mean(accepted_counts/(total_counts-N_burn))
 
     return samples, acceptance_rate_for_sigma_vector
 
 #print(generate_samples(N_burn=2000, sigma=[1,2,1.5], theta=np.pi, r_pos0=[1,1,1], seeds=[1,2,-1,-2], N=220000))
 
-# Load in the optimised sigmas
-# _____________________________________________
-
-import os
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
-
-base_case_optimised_sigmas = np.loadtxt(os.path.join(path, "optimised_sigmas_task_3.txt"))
-
 # Now I need to compare with the actual prob distribution
 # _____________________________________________
-
 
 def trap_intergration(rs, ys): # POINTS HAS FORM HERE x, y(x)
     h = (rs[1] - rs[0]) # Assume equal h
     return h*(-0.5*(ys[-1] + ys[0]) + np.sum(ys))
 
-def check_samples_confirm(N_burn, sigma, theta, r_pos0, seeds):
+def check_samples_confirm(samples, theta):
     N_bins = 100
     bins = np.zeros((N_bins, 2))
 
@@ -136,12 +125,16 @@ def check_samples_confirm(N_burn, sigma, theta, r_pos0, seeds):
     # However if theta = 0.05 then we need to increase upper limit to capture all area...
     upper_limit = 10/theta
 
+    delta_r = np.abs(upper_limit/(N_bins-1)) # When we do a linspace we have N-1 seperations
+
     # Define centre point of each bin... Bounds from desmos...
-    bins[:, 0] = np.linspace(0, upper_limit, N_bins) # Define bins in range of numbers...
+    # NOTE: we must start at delta_r/2 as IF we started at 0, this would inflate our first bin count as we define the centre point of the bins in the first and last middle point of the bins with the linspace...
+    # Therefore, if we did use 0, then we would only count half a bin from 0 to delta_r/2 and then count the negitive half of the bin - which would just be the same as the positive part - so it would be 2x larger than it should be...!
+    # *** MENTION IN MTY REPORT - INFLATED DOUBLE...
+
+    bins[:, 0] = np.linspace(delta_r/2, upper_limit + delta_r/2, N_bins) # Define bins in range of numbers...
 
     delta_r = np.abs((bins[1, 0] - bins[0, 0]))
-
-    samples, _ = generate_samples(N_burn, sigma, theta, r_pos0, seeds)
 
     # Put number of values into bins...
     for pos in samples:
@@ -180,14 +173,9 @@ def check_samples_confirm(N_burn, sigma, theta, r_pos0, seeds):
     mask = (E>=5) # Cauchran threashold
     #print(mask.sum(), N_bins)
 
-    # WHAT IS THE 1 free prarm from the v in the red chi sq???
-
     red_chi_sq = (1/(mask.sum()-1))*np.sum(((bins[mask, 1] - E[mask])**2)/(sigma_2[mask]))
 
-    return red_chi_sq
-
-#theta = np.pi
-# print(check_samples_confirm(N_burn=2000, sigma=base_caseoptimised_sigmas/theta, theta=theta, r_pos0=[1,2,1.5], seeds=[1,2,-1,-2,3,4,-4]))
+    return red_chi_sq, mask.sum() - 1 # red_chi_squared, v (number of bins - 1) # WE didnt fit any data - so we dont subtract those, the -1 is just part of the formula here for good fit chi test
 
 # Now we need to create the function for doing the laplacian to then use in H to solve for E_l... 
 # _____________________________________________
@@ -213,9 +201,9 @@ def laplacian(theta, x, y, z, h):
 
     y = psi(theta, cart_to_polar([x, y, z]))
 
-    y_double_d_wrt_x = (-(15/6)*y + (4/3)*(wrt_x_plus_h+wrt_x_minus_h) - (1/12)*(wrt_x_plus_2h+wrt_x_minus_2h))/h**2
-    y_double_d_wrt_y = (-(15/6)*y + (4/3)*(wrt_y_plus_h+wrt_y_minus_h) - (1/12)*(wrt_y_plus_2h+wrt_y_minus_2h))/h**2
-    y_double_d_wrt_z = (-(15/6)*y + (4/3)*(wrt_z_plus_h+wrt_z_minus_h) - (1/12)*(wrt_z_plus_2h+wrt_z_minus_2h))/h**2
+    y_double_d_wrt_x = (-(30)*y + (16)*(wrt_x_plus_h+wrt_x_minus_h) - (1)*(wrt_x_plus_2h+wrt_x_minus_2h))/(12*h**2)
+    y_double_d_wrt_y = (-(30)*y + (16)*(wrt_y_plus_h+wrt_y_minus_h) - (1)*(wrt_y_plus_2h+wrt_y_minus_2h))/(12*h**2)
+    y_double_d_wrt_z = (-(30)*y + (16)*(wrt_z_plus_h+wrt_z_minus_h) - (1)*(wrt_z_plus_2h+wrt_z_minus_2h))/(12*h**2)
 
     return (y_double_d_wrt_x + y_double_d_wrt_y + y_double_d_wrt_z)
 
@@ -232,9 +220,7 @@ def check_lapacian(theta, x, y, z, h):
 
     return actual_lap, expected_lap
 
-def check_lap_on_N_points(theta, h, optimised_sigmas):
-    samples, _ = generate_samples(N_burn=2000, sigma=optimised_sigmas, theta=theta, r_pos0=[1,1,1], seeds=[1,2,-1,-2], N=220000)
-
+def check_lap_on_N_points(theta, h, samples):
     results = np.zeros(len(samples))
 
     for index, sample in enumerate(samples):
@@ -242,34 +228,32 @@ def check_lap_on_N_points(theta, h, optimised_sigmas):
         psi_val = np.float64(psi(theta, cart_to_polar(sample)))
 
         # Create the ratio in the difference from the abs(actual value - obtained value) / psi value - this should account for the difference for varying vals of psi causing differences in the like differences in error...
-        results[index] = (np.abs(acc-exp)/psi_val)
+        results[index] = (np.abs(acc-exp)/psi_val) # Array of abs diff of numerical lap and my own calc... Make it fractional - relitive to the size of the function at the point where we are finding the derivitive of it... Or else we will obvs get way smaller as we move out to bigger x's///
+
+    rs = np.zeros(len(samples))
+    for i in range(len(samples)):
+        rs[i] = cart_to_polar(samples[i, :])
 
     # Average over the ratio differences...
     avg_diff = (1/(len(results)))*np.sum(results)
-    return avg_diff
+    return avg_diff, results, np.array(rs)
 
-h_optimised = 0.0026146732118010867
-
-# print(check_lap_on_N_points(np.pi, h_optimised, optimised_sigmas/theta))
+# print(check_lap_on_N_points(1, h_optimised, optimised_sigmas/theta))
 # We get a value of: 1.150587200192847e-07
-# This is pretty good. However - its not as good as the difference in E terms we got in 2.1... This is most likely because for these wavefunctions there is like a maxima point which abruptly changes gradient at r=0... like if you think about this on a graph from r=0 to inf. then there is a discontinuous jump at the r=0 position... Hence we probs dont do as well when approxing this...
+# This is pretty good. However - its not as good as the difference in E terms we got in 2.1... This is most likely because for these wavefunctions there is like a maxima point which abruptly changes gradient at r=0... like if you think about this on a graph from r=0 to inf. then there is a discontinuous jump in the gradient at the r=0 position... Hence we probs dont do as well when approxing this...
 
 # Actually compute the E_l and then the average E with the error for a given theta...
 # _____________________________________________
 
 # Compute energies for a given theta - then we optimise for this later...
 
-def compute_energies(theta, x, y, z, h, sigma):
+def compute_energies(theta, x, y, z, h):
     # Equation from script... Adjusted for E_l
     return ((-0.5*(1/(psi(theta, cart_to_polar([x, y, z]))))*laplacian(theta, x, y, z, h)) - (1 / (cart_to_polar([x, y, z]))))
 
-
-def avg_energy_given_theta(theta, h, sigma, seeds, N_burn, r_pos0, N = 220000):
-    samples, _ = generate_samples(N_burn=N_burn, sigma=sigma, theta=theta, r_pos0=r_pos0, seeds=seeds, N=N)
+def avg_energy_given_theta(theta, samples, h):
     results = np.zeros(len(samples))
-
-    for index, sample in enumerate(samples):
-        results[index] = compute_energies(theta, sample[0], sample[1], sample[2], h, sigma)
+    results[:] = compute_energies(theta, samples[:, 0], samples[:, 1], samples[:, 2], h)
 
     mean_energy = (1/(len(results)))*np.sum(results)
     sample_varience = (1/(len(results)-1))*(np.sum((results - mean_energy)**2))
@@ -278,7 +262,6 @@ def avg_energy_given_theta(theta, h, sigma, seeds, N_burn, r_pos0, N = 220000):
     return mean_energy, np.sqrt(varience_of_mean)
 
 # print(avg_energy_given_theta(1, h_optimised, optimised_sigmas/theta))
-
 
 # Now need to do gradient decent (from fig at bottom) to update thet theta so...
 # theta_n+1 = theta_n - alpha*(d/dtheta * <H>) <- given in chap 12
@@ -296,7 +279,7 @@ def compute_expected_hamiltonian_derivitive_wrt_theta(theta, h, sigma, seeds, N_
 
     N_s = len(samples)
 
-    E_l = compute_energies(theta=theta, x=samples[:, 0], y=samples[:, 1], z = samples[:, 2], h=h, sigma=sigma)
+    E_l = compute_energies(theta=theta, x=samples[:, 0], y=samples[:, 1], z = samples[:, 2], h=h)
 
     # This is stupid - to call this function below I would need to resample the same seed again - which is just doubling the metropolis sampling requifrements to run this...
     #exp_H, exp_H_std = avg_energy_given_theta(theta, h, sigma, seeds, N_burn, r_pos0, N)
@@ -338,7 +321,75 @@ def grad_decent(alpha, max_number_of_steps, error_tolerence, initial_theta, h, s
     mask = results[:, 0] > 0
     return results[mask, :], True
 
+
+# Load in the optimised sigmas
+# _____________________________________________
+
+import os
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+
+base_case_optimised_sigmas = np.loadtxt(os.path.join(path, "optimised_sigmas_task_3.txt"))
+
+# Load samples
+
+r_pos0 = [1, 1, 1] # This doesnt really matter as long as it isnt a p=0 point...
+
+# 20 randomly generated uncorrelated numbers...
+seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, -89, 39, -78, 51, 8, -92, -93, -77, -45]
+
+N_burn = 2000
+
+# IGNORE AND DONT QUESTION IT - MOVE ON - dont try to fix this later - this is where it should be
+# THIS WAS ORGINALLY BELOW BUT MOVED UP TO USE theta = 1 for later calcs as a standard for results...
+### REPEAT FOR theta = 2 for the table as well... Fill it out a bit
+
+theta = 2
+samples, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=20)
+red_chi_sq, nu = check_samples_confirm(samples = samples, theta = theta)
+print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
+# ++++))_£IJIO£@OJP£@OP£@OP@£(£)923(@£())
+
+# NOTE: We scale the sigma as 1/theta as if we used the previously optimised sigs then for theta = 1, so if theta is larger than 1 then the decay is faster... Hence we need to take smaller sig steps - which is what is done!
+
+theta = 1
+samples, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=20)
+
+# Test the samples confirm to the distribution
+# _____________________________________________
+
+# Define the theta as something simple - theta = 1 is very simple - also dont have any rounding error attibuted to a complex sig...
+red_chi_sq, nu = check_samples_confirm(samples = samples, theta = theta)
+
+print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
+
+
+# Test the derivitives confirm for theta = 1
+# _____________________________________________
+
+# Clac'd from previous section 2.1
+h_optimal = 2.61*10**(-3)
+
+avg_diff, results, rs = check_lap_on_N_points(theta, h_optimal, samples)
+
+# Plot a histogram of the differences for different x samples for x : [-4sig, 4sig] <- double check this range as i forgot ...
+
+# NEED TO BIN PROPERLY
+plt.hist(rs, results)
+plt.show()
+
+print("max diff", results[np.argmax(results)])
+print("range of diff", results[np.argmax(results)] - results[np.argmin(results)])
+print("average diff", avg_diff)
+
+# -> Fix the histogram above
+# -> Run the tests
+# -> Do the dece4nt with a revised better tollerance
+# -> Do the energy at the ground state with fresh seeds
+# -> Do the 2D histogram then (add a colour bar and make it all look good...)
+# -> WRITE UP TASK 3... TALK ABOUT OPTIMISED sig in 3d... Quote the new acceptance...
+
 '''
+
 _, initial_theta = generate_cong(327)
 initial_theta = 2*np.pi*initial_theta
 
@@ -346,12 +397,12 @@ print("initial theta is chosen between 0 and 2pi which is chosen to be:", initia
 
 results, converged = grad_decent(alpha=0.1, max_number_of_steps = 100, error_tolerence=10**(-4), initial_theta=initial_theta, h=h_optimised, sigma=base_case_optimised_sigmas, seeds=[1, 2, -1, -2], N_burn=2000, r_pos0=[1, 2, 1.5], N = 22000)
 
-'''
+
 plt.plot(results[:, 0], results[:, 1])
 plt.show()
 
 print("Converged? :",converged, "|||| Converged in", len(results), "steps ||||", "converged at theta =", results[-1, 0], "for energy", results[-1, 1])
-'''
+
 
 # Now just take this optimum theta and do a full formal run with like 30k points?
 # _____________________________________________
@@ -359,13 +410,13 @@ print("Converged? :",converged, "|||| Converged in", len(results), "steps ||||",
 optimal_theta = results[-1, 0]
 seeds=[1, 2, -1, -2, -3, 3, -4] # 30k runs across 7 seeds...
 
-'''
+
 best_energy, best_std = avg_energy_given_theta(theta=optimal_theta, h=h_optimised, sigma=base_case_optimised_sigmas, seeds=seeds, N_burn=2000, r_pos0 = [1, 2, -1.5], N = int((30000*20/(len(seeds)))))
 
 print("best energy and std:", best_energy, "+/-", best_std)
 if (np.abs(-0.5 - best_energy) <= best_std):
     print("the result should be -0.5 (lab script ref) - so we ARE in error range!!!")
-'''
+
 # Why is it neccicery to do this:
 # -> In the earlier method - it would take to long if i did 30k iteratins for each theta and then created a new sigma from that...
 # -> These energies I got were good but less accurate estimates (not as many iterations means the metropolis hasnt had time to fully tend toward a red chi squared of about 1 when compared to the actual pdf distribution - so a bit noiseier...)... Running it over the full 30k iterations for an optimised theta value gave a accurate result...

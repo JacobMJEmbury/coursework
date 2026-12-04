@@ -21,6 +21,25 @@ def hermite(n, x):
 def psi(n, x):
     return hermite(n, x)*(np.exp(-x**2/2))
 
+
+# FOr the expected bias
+def psi_6th_der(n, x):
+    if n == 0:
+        poly = x**6 - 15*x**4 + 45*x**2 - 15
+    elif n == 1:
+        poly = 2*x**7 - 42*x**5 + 210*x**3 - 210*x
+    elif n == 2:
+        poly = 4*x**8 - 110*x**6 + 810*x**4 - 1590*x**2 + 390
+    elif n == 3:
+        poly = 8*x**9 - 276*x**7 + 2772*x**5 - 8820*x**3 + 6300*x
+    elif n == 4:
+        poly = 16*x**10 - 672*x**8 + 8748*x**6 - 40500*x**4 + 55980*x**2 - 10260
+    else:
+        return "cooked if here"
+    return poly*np.exp(-x**2/2)
+
+
+
 # Algorithm for metropolis sampling
 # -> Generates samples with density proportional to rho_x
 # -> NOTE: rho_x is the normalised probability over the whole range... This is literally unobtainable as discussed above - include this in my report!
@@ -192,28 +211,12 @@ def check_samples_confirm(N_burn, sigma_single, n, x0, seeds, N):
     # Now we can do P_x*delta_x = (P_x / A) * len(samples) = Expected val
     E = (prob / A) * len(samples)
 
-    '''
-    WHY SIGMA_2 = E
-
-    Think of each sample as a coin flip: it either lands in your bin, with probability p, or it doesn’t. Over N samples, the count follows a binomial distribution, and its variance is N p times one minus p. Your bins are narrow, so p is small, and one minus p is basically one. That leaves N times p, which is exactly your expected count E. So the variance equals E. That’s the Poisson limit.
-    '''
 
     sigma_2 = E
 
-    '''
-    First, the chi-squared formula assumes each bin count has a roughly bell-shaped spread around E. That holds when E is reasonably big, but with tiny E it’s lopsided. Say E is 0.01 out in the tail and one sample happens to land there: that bin alone adds about 100 to your sum, because you’re dividing by 0.01. A single fluke can swamp everything, so those bins aren’t trustworthy.
-
-    Second, the opposite case: tail bins where E is basically zero and nothing lands. They add almost nothing to the sum, but each still counts as a degree of freedom. So you’re dividing by a bigger number for no reason, which drags chi-squared down and makes the sampler look better than it is. That’s why you went from 1.38 to 2.33 with the filter.
-
-    The number 5 is popularised by statistician cochran in 50's
-
-    # FOR THIS sigma_2 to be true - the samples need to be truely independant... So the 20 thinning is required...
-
-    '''
-
     #print(E>=5) This makes a mask...
     max_count_in_a_bin = bins[[np.argmax(bins[:, 1])], 1].item()
-    mask = (E>=5) # Cauchran threashold
+    mask = (E>=5) # Cauchran threashold - this stops from ... Google it to remember and ref...
     #print(mask.sum(), N_bins)
 
     # WHAT IS THE 1 free prarm from the v in the red chi sq???
@@ -268,10 +271,14 @@ def find_local_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn)
     points = generateData(sigmas_optimised, n, seeds, no_of_points, x0, N_burn)
     double_d = central_difference_5_points(n, points, h)
     local_Es = (-1/2) * (1/psi(n, points)) * double_d + (1/2) * (points)**2
-    return local_Es
+
+    # FDind the predicted diff from the O term in the 5 point... 
+    delta_pred = np.mean(np.array((1/180)*(h**4)*psi_6th_der(n, points))/psi(n, points))
+
+    return local_Es, delta_pred
 
 def average_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn):
-    local_Es = find_local_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn)
+    local_Es, _ = find_local_energies(sigmas_optimised, n, h, seeds, no_of_points, x0, N_burn)
     E_expected = (n+(1/2))
     E_obtained = (1/(len(local_Es)))*np.sum(local_Es)
     return E_expected, E_obtained
@@ -282,18 +289,18 @@ def find_mean_and_std(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn):
     # Mean energy
     Es[0, 0], Es[0, 1] = average_energies(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
 
-    local_enegies = find_local_energies(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
+    local_enegies, delta_pred = find_local_energies(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
 
     # Statistical Err (chapter 11 notes...)
     sample_varience = (1/(len(local_enegies)-1))*np.sum((local_enegies - Es[0, 1])**2)
     varience_of_mean = sample_varience*(1/(len(local_enegies)))
     Es[0, 2] = np.sqrt(varience_of_mean) # When finding the error with the sig/sqrt(N) we assume indpenendant samples - another reason for the :20 thinning...!
-    return Es
+    return Es, delta_pred
 
 
 
-# 10 randomly generated uncorrelated numbers...
-seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, 89, 39, -78, 51, 8, -92, -93, -77, -45]
+# 20 randomly generated uncorrelated numbers...
+seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, -89, 39, -78, 51, 8, -92, -93, -77, -45]
 
 # Number of points
 no_of_points = 10000 # So we have N_burn of about 20% of the points... We also burn 20% of all of these 
@@ -357,7 +364,7 @@ for n in [0, 1, 2, 3,4]:
     _, bins, E, = check_samples_confirm(N_burn=N_burn, sigma_single=sigmas_optimised[n], n=n, x0=x0, seeds=seeds, N=N_red_chi)
 
     lab = str("n = " + str(n))
-    axes[n].bar(bins[:, 0], bins[:, 1], width=(bins[1, 0] - bins[0, 0]), label=lab, color = colours[n])
+    axes[n].bar(bins[:, 0], bins[:, 1], width=(bins[1, 0] - bins[0, 0]), label=lab, color = "pink")
     axes[n].plot(bins[:, 0], E, color = "black")
     axes[n].grid()
 
@@ -385,8 +392,11 @@ h = 0.0026146732118010867
 # EVALUATE Get the average of the local energies with the err...!
 
 energy_data = []
+delta_preds =[]
 for n in [0, 1, 2, 3, 4]:
-    energy_data.append(find_mean_and_std(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn))
+    en_da, delta_pred = find_mean_and_std(sigmas_opt, n, h, seeds, no_of_points, x0, N_burn)
+    energy_data.append(en_da)
+    delta_preds.append(delta_pred)
 
 # E_expected, E_obtained, E_err from obtained
 print(energy_data)
@@ -401,7 +411,7 @@ diff = (energy_data[:, 1] - energy_data[:, 0])
 multiple = diff/energy_data[:, 2]
 
 for n in [0, 1, 2, 3, 4]:
-    print("We got the error", energy_data[n, 2], "for n = ", n, "with an actual difference of", diff[n], "hence the diff = multiple x actual_error where multiple is...", multiple[n])
+    print("We got the error", energy_data[n, 2], "for n = ", n, "with an actual difference of", diff[n], "hence the diff = multiple x actual_error where multiple is...", multiple[n], "we got predicted...", delta_preds[n])
 
 # check errors for this... Look at bias...
 

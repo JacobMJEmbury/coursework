@@ -22,7 +22,7 @@ def optimise_sigma(N_burn, theta, r_pos0, seeds):
     # In for high dimensional ND the optimal acceptance rate is 0.234 (source: gelman, robers, gilts... 1997)
     return acceptance_rates[np.argmin(np.abs(acceptance_rates[:, 0] - 0.234)), 1:4]
 
-optimised_sigmas_task_3 = optimise_sigma(2000, np.pi, [1, 2, 1.5], [1, -1, 2, -2])
+optimised_sigmas_task_3 = optimise_sigma(2000, 1, [1, 2, 1.5], [1, -1, 2, -2])
 
 import os
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
