@@ -110,19 +110,19 @@ def generate_N_metropolis_points(N, N_burn, sigma, I_prev, theta_1, theta_2, the
     return samples[N_burn:, :, :], total_counts, accepted_counts # Clip the burn
 
 # Note: N needs to be 20x larger than actual N as to avoid correlation we only take the 20th value every time...
-def generate_samples(N_burn, sigma, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds, N=220000, thinning_sample_factor=20): # Function to generate independant samples
-    total_counts = 0
-    accepted_counts = 0
+def generate_samples(N_burn, sigma, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds, N=220000, thinning_sample_factor=50): # Function to generate independant samples
+    total_counts = np.zeros(len(seeds))
+    accepted_counts = np.zeros(len(seeds))
     samples = []
 
-    for seed in seeds:
-        sample, total_counts, accepted_counts = generate_N_metropolis_points(N, N_burn, sigma, seed, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, total_counts, accepted_counts)
+    for i, seed in enumerate(seeds):
+        sample, total_counts[i], accepted_counts[i] = generate_N_metropolis_points(N=N, N_burn=N_burn, sigma=sigma, I_prev=seed, theta_1=theta_1, theta_2=theta_2, theta_3=theta_3,q_1=q_1, q_2=q_2, r_pos_both0=r_pos_both0, total_counts=0, accepted_counts=0)
         
         #### COME BACK!!!! is 20 still good enough here... In 6D we take more N samples so should this change to account for this...
         samples.append(sample[::thinning_sample_factor]) # Take every 20th sample for more non-correlated random samples
 
     samples = np.concatenate(samples)
-    acceptance_rate_for_sigma_vector = (accepted_counts/(total_counts-N_burn))
+    acceptance_rate_for_sigma_vector = np.mean(accepted_counts/(total_counts-N_burn))
 
     return samples, acceptance_rate_for_sigma_vector
 
@@ -243,9 +243,9 @@ def laplacian(r_pos_1, r_pos_2, q_1, q_2, theta_1, theta_2, theta_3, h):
 
     y = psi(r_pos_1, q_1, r_pos_2, q_2, theta_1, theta_2, theta_3)
 
-    y_double_d_wrt_x = (-(15/6)*y + (4/3)*(wrt_x_plus_h+wrt_x_minus_h) - (1/12)*(wrt_x_plus_2h+wrt_x_minus_2h))/h**2
-    y_double_d_wrt_y = (-(15/6)*y + (4/3)*(wrt_y_plus_h+wrt_y_minus_h) - (1/12)*(wrt_y_plus_2h+wrt_y_minus_2h))/h**2
-    y_double_d_wrt_z = (-(15/6)*y + (4/3)*(wrt_z_plus_h+wrt_z_minus_h) - (1/12)*(wrt_z_plus_2h+wrt_z_minus_2h))/h**2
+    y_double_d_wrt_x = (-(30)*y + (16)*(wrt_x_plus_h+wrt_x_minus_h) - (1)*(wrt_x_plus_2h+wrt_x_minus_2h))/(12*h**2)
+    y_double_d_wrt_y = (-(30)*y + (16)*(wrt_y_plus_h+wrt_y_minus_h) - (1)*(wrt_y_plus_2h+wrt_y_minus_2h))/(12*h**2)
+    y_double_d_wrt_z = (-(30)*y + (16)*(wrt_z_plus_h+wrt_z_minus_h) - (1)*(wrt_z_plus_2h+wrt_z_minus_2h))/(12*h**2)
 
     sum += (y_double_d_wrt_x + y_double_d_wrt_y + y_double_d_wrt_z)
 
@@ -269,9 +269,9 @@ def laplacian(r_pos_1, r_pos_2, q_1, q_2, theta_1, theta_2, theta_3, h):
 
     y = psi(r_pos_1, q_1, r_pos_2, q_2, theta_1, theta_2, theta_3)
 
-    y_double_d_wrt_x = (-(15/6)*y + (4/3)*(wrt_x_plus_h+wrt_x_minus_h) - (1/12)*(wrt_x_plus_2h+wrt_x_minus_2h))/h**2
-    y_double_d_wrt_y = (-(15/6)*y + (4/3)*(wrt_y_plus_h+wrt_y_minus_h) - (1/12)*(wrt_y_plus_2h+wrt_y_minus_2h))/h**2
-    y_double_d_wrt_z = (-(15/6)*y + (4/3)*(wrt_z_plus_h+wrt_z_minus_h) - (1/12)*(wrt_z_plus_2h+wrt_z_minus_2h))/h**2
+    y_double_d_wrt_x = (-(30)*y + (16)*(wrt_x_plus_h+wrt_x_minus_h) - (1)*(wrt_x_plus_2h+wrt_x_minus_2h))/(12*h**2)
+    y_double_d_wrt_y = (-(30)*y + (16)*(wrt_y_plus_h+wrt_y_minus_h) - (1)*(wrt_y_plus_2h+wrt_y_minus_2h))/(12*h**2)
+    y_double_d_wrt_z = (-(30)*y + (16)*(wrt_z_plus_h+wrt_z_minus_h) - (1)*(wrt_z_plus_2h+wrt_z_minus_2h))/(12*h**2)
 
     sum += (y_double_d_wrt_x + y_double_d_wrt_y + y_double_d_wrt_z)
 
@@ -330,8 +330,7 @@ def compute_local_energy(theta_1, theta_2, theta_3, q_1, q_2, r_pos_1, r_pos_2, 
 
 # then average over them
 
-def average_energy(theta_1, theta_2, theta_3, q_1, q_2, h, N, seeds, r_pos_both0, sigma, N_burn, thinning_sample_factor=20):
-    samples, _ = generate_samples(N_burn, sigma, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds, N=N, thinning_sample_factor=thinning_sample_factor)
+def average_energy(theta_1, theta_2, theta_3, q_1, q_2, samples, h):
     results = np.zeros(len(samples))
 
     for index, sample in enumerate(samples):
@@ -356,7 +355,7 @@ def average_energy(theta_1, theta_2, theta_3, q_1, q_2, h, N, seeds, r_pos_both0
 # gunaa reccord theta_n and <H> for each theta... for each one...
 # _____________________________________________
 
-def compute_expected_hamiltonian_derivitive_wrt_thetas(theta_1, theta_2, theta_3, q_1, q_2, h, sigmas, seeds, N_burn, r_pos_both0, thinning_sample_factor = 20, N = 220000):
+def compute_expected_hamiltonian_derivitive_wrt_thetas(theta_1, theta_2, theta_3, q_1, q_2, h, sigmas, seeds, N_burn, r_pos_both0, thinning_sample_factor = 50, N = 220000):
 
     # Because we use the sample seed - this will compute deterministicly the exactly same results for E_l we used to make the <H>...
     samples, _ = generate_samples(N_burn, sigmas, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds, N, thinning_sample_factor)
@@ -471,14 +470,15 @@ print("exp_h at min given above params =", stable[:, 3].mean(), "+/-", stable[:,
 
 # Need to vary the seperation distance d
 
-def get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor=20, N_metropolis_samples = 220000):
+def get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor=50, N_metropolis_samples = 220000):
     # Return an array that is N x 6 (theta 1, 2 , 3 and the distance and the ground state energy and error at that distance...)
 
     ds = np.linspace(lower_bound_d, upper_bound_d, number_of_ds)
-    results = np.zeros((len(ds), 6))
+    results = np.zeros((len(ds), 9))
     results[:, 0] = ds
 
     for index, d in enumerate(ds):
+        # generate points with d so we get proper sampling sooner and we dont risk encroching past N_burn - if that would actually happen idk but this is a logical assumption
         r_pos_both0 = [[-d/4, 0.4*d, 0.5*d],[d/4, -0.4*d, 0.5*d]]
         r_pos_both0 = np.array(r_pos_both0)
 
@@ -487,40 +487,32 @@ def get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, al
         # NOTE: We only do this seperation along the x-axis - as shown in the digram
         q_1, q_2 = [-d/2, 0, 0], [d/2, 0, 0]
         decent_vals = grad_decent(alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds[0:4], N_burn, r_pos_both0, q_1, q_2, N_metropolis_samples)
+        # save these
+        name = "decent_trace_for_d"+str(d)
+        np.savetxt(os.path.join(path, name), decent_vals)
 
         # LOOK AND REF THE PLOT. The thetas we get dont converge super nicely... Speciifcally for theta_1... So ima just average over the last 20... This is fine cus we reach the best level of convergence in like 20 0.5 steps... Given we will use like 100 this is totally fine and will give the best result...
-        theta_1, theta_2, theta_3 = np.mean(decent_vals[-20:, 0]), np.mean(decent_vals[-20:, 1]), np.mean(decent_vals[-20:, 2])
+        theta_1, theta_2, theta_3 = np.mean(decent_vals[-100:, 0]), np.mean(decent_vals[-100:, 1]), np.mean(decent_vals[-100:, 2])
+        theta_1_std, theta_2_std, theta_3_std = np.std(decent_vals[-100:, 0]), np.std(decent_vals[-100:, 1]), np.std(decent_vals[-100:, 2])
 
         # USE DIFFERENT SEEDS AS BEFORE!
         # Now take these optimised thetas and do a long run to get the energy (ground state) and the error
-        mean_energy, std = average_energy(theta_1, theta_2, theta_3, q_1, q_2, h, long_run_N, seeds[4:], r_pos_both0, sigmas, N_burn, thinning_sample_factor)
+        samples, _ = generate_samples(N_burn, sigmas, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds[4:], long_run_N, thinning_sample_factor)
+        mean_energy, std = average_energy(theta_1, theta_2, theta_3, q_1, q_2, samples, h)
+        draw_histogram(d, samples)
 
         results[index, 1:4] = theta_1, theta_2, theta_3
-        results[index, 4:6] = mean_energy, std
+        results[index, 4:7] = theta_1_std, theta_2_std, theta_3_std
+        results[index, 7:9] = mean_energy, std
 
-        # Save results as we go and overwrite every time...
+        # Save results as we go and overwrite every time... 
         np.savetxt(os.path.join(path, "task_4_ground_energys.txt"), results)
+        print("the d = "+str(d)+"is doneeeee")
 
     return results
 
 
-def draw_histogram(dist, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor, N_metropolis_samples = 220000):
-    # Define r_pos_both0 from d... Same each time basically - dm as we got burn in...
-
-    r_pos_both0 = [[-dist/4, 0.4*dist, 0.5*dist],[dist/4, -0.4*dist, 0.5*dist]]
-    r_pos_both0 = np.array(r_pos_both0)
-
-    # Here we just optimise for the thetas and then store those thetas with d...
-    # Then we sample using metropolis form the wavefunction...
-    # Using these points as samples we just organise into bins - do this for r_1 and r_2 both electron model - only do x and y projection
-
-    q_1, q_2 = [-dist/2, 0, 0], [dist/2, 0, 0]
-    results = grad_decent(alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds[0:4], N_burn, r_pos_both0, q_1, q_2, N_metropolis_samples)
-    theta_1, theta_2, theta_3 = np.mean(results[-20:, 0]), np.mean(results[-20:, 1]), np.mean(results[-20:, 2])
-
-
-    samples, _ = generate_samples(N_burn, sigmas, theta_1, theta_2, theta_3, q_1, q_2, r_pos_both0, seeds[4:], long_run_N, thinning_sample_factor)
-
+def draw_histogram(dist, samples):
     # Plot with a histogram...
 
     samples_x, samples_y = samples[:, :, 0], samples[:, :, 1]
@@ -538,15 +530,10 @@ def draw_histogram(dist, long_run_N, alpha, max_number_of_steps, initial_thetas,
     plt.xlabel("x (dimensionless)")
     plt.ylabel("y (dimensionless)")
     plt.colorbar(label="Counts")
-    words = "Electron density in the x-y plane with separation = " + str(dist)
-    plt.title(words)
     name = "density_plot_for" + str(dist) + ".png"
     plt.savefig(os.path.join(path, name), dpi=300, bbox_inches="tight")
     plt.close()
 
-
-# We use diff sets of seeds above so need to define seeds below for at least like 2x4...
-seeds = [1, -1, 2, -2, 7, 17, 23, -3]
 
 # Now need to do gradient decent to fit the V_Morse curve to the data I have from get_ground_E_by_d
 # This means I have to recalc the red-chi-squared... Then optimise the params using gradient decent to get the lowest red chi squared...
@@ -557,16 +544,24 @@ def morse_potential(D, a, r_0, r, E_single):
 def grad_decent_step_for_morse(params_n, morse_partials_derivitive, alpha):
     return (params_n - alpha*morse_partials_derivitive)
 
+
+# I derived and actually did this all myself - in the notes and in goodnotes... Im so locked in - ref this in the report!
+
 def partial_of_red_chi_squared_wrt_param(D, a, r_0, dists, energy_form_numerical, sig_2_form_numerical_err, E_single):
-    v = len(dists) - 3 # Minus 3 as we are are fitting 3 params
+    v = len(dists) - 3 # minus 3 as we are are fitting 3 params
+
+    # common term is between all of this - i have been confused by this before - dont question it - weird way of doing it but I didnt want to write out 3 long redundant lines
     common_term = (-1/(v))*(2*np.sum((energy_form_numerical - morse_potential(D, a, r_0, dists, E_single))/(sig_2_form_numerical_err)**2))
+
     wrt_D = (1-np.exp(-a*(dists - r_0)))**2 - 1
     wrt_a = (2*D*(dists - r_0)*np.exp(-a*(dists - r_0))*(1-np.exp(-a*(dists - r_0))))
     wrt_r_0 = -2*D*a*(np.exp(-a*(dists - r_0)))*(1 - np.exp(-a*(dists - r_0)))
 
     return np.array([common_term + wrt_D, common_term + wrt_a, common_term + wrt_r_0])
 
-def grad_decent_for_morse_fit(alpha, max_number_of_steps, E_single, initial_params, h, sigmas, seeds, N_burn, r_pos_both0, initial_thetas, lower_bound_d, upper_bound_d, number_of_ds, long_run_N, thinning_sample_factor, N_metropolis_samples = 220000):
+
+
+def grad_decent_for_morse_fit(alpha, max_number_of_steps, E_single, initial_params, h, sigmas, seeds, N_burn, r_pos_both0, initial_thetas, lower_bound_d, upper_bound_d, number_of_ds, long_run_N, thinning_sample_factor=50, N_metropolis_samples = 220000):
     # Initially set params to max
     params_n_1 = np.full((3), np.inf)
     params_n = initial_params
@@ -581,7 +576,7 @@ def grad_decent_for_morse_fit(alpha, max_number_of_steps, E_single, initial_para
             params_n = params_n_1
 
         # FIX THETA SCALING FOR sigmas ghere!
-        partial_update_term = partial_of_red_chi_squared_wrt_param(params_n[0], params_n[1], params_n[2], results_from_numerical_approach[:, 0], results_from_numerical_approach[:, 4], results_from_numerical_approach[:, 5], E_single)
+        partial_update_term = partial_of_red_chi_squared_wrt_param(params_n[0], params_n[1], params_n[2], results_from_numerical_approach[:, 0], results_from_numerical_approach[:, 7], results_from_numerical_approach[:, 8], E_single)
         params_n_1 = grad_decent_step_for_morse(params_n, partial_update_term, alpha)
 
         results[count, 0], results[count, 1], results[count, 2] = params_n
@@ -591,15 +586,91 @@ def grad_decent_for_morse_fit(alpha, max_number_of_steps, E_single, initial_para
     return results
     
 
+run_main = True
+
+if run_main == True:
+    # MAIN CALLING CODE FROM HERE:
+
+    # Gradient decent:
+
+    seeds = [63, -72, -94, 89] # Use 4 random seeds - not that many as this is gunna take a long time...
+
+    # Clac'd from previous section 2.1
+    h_optimal = 0.0026146732118010867
+
+    # Get the base case optimal sigmas - not for the right dimensions but
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+    # Import the optimised sigs from the task_3_1_optimise_sig.py 
+    base_case_optimised_sigmas = np.loadtxt(os.path.join(path, "optimised_sigmas_task_4.txt"))
+
+    optimised_sigmas = np.full((2, 3), base_case_optimised_sigmas)
+
+    print(optimised_sigmas)
+
+    N_burn = 2000
+
+    '''
+
+    # Use the sep from thew question - 1.4 - this is what its supposed to be... So?
+
+    results = grad_decent(alpha=0.1, max_number_of_steps=300, initial_thetas=np.array([1, 1, 1]), h=h_optimal, sigmas=optimised_sigmas, seeds=seeds, N_burn=N_burn, r_pos_both0=np.array([[1, 1, 1], [2, 2, 2]]), q_1=np.array([0.7, 0, 0]), q_2=np.array([-0.7, 0, 0]), N = 22000)
+
+    # Plot the graph for gradient decent: (this is a quick plot and will be commented out later)
+
+    x = np.linspace(0, len(results[:, 0]), len(results[:, 0]))
+
+    plt.figure()
+    plt.plot(x, results[:, 3])
+    plt.savefig("theta_1_fig.png", dpi=300)
+
+    print(results)
+    '''
+
+    # Now run the gradient decent algo for all of the different seperations d...
+    lower_bound_d = 0.5
+    upper_bound_d = 4
+    number_of_ds = 20
+    long_run_N = 400000
+    alpha = 0.1
+    max_number_of_steps = 300 # chosen from the previous run
+    initial_thetas = np.array([1, 1, 1])
+    h = h_optimal
+    sigmas = optimised_sigmas
+
+    seeds = [34, -61, 78, -7, 53, -45, 91, -14, -88] # 10 random seeds
+
+    results = get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor=50, N_metropolis_samples = 22000)
+    print(results) # this is saved so its fine!
+
+
+
+    # Now write out function for the gradient decent for the morse fit...
+
+
+
+    # Plot the points and fitted function for the morse - [With error bars]
+
+
+
+    # Save the params and their errors worked out with the hessian
+
+
+
+    # Do validation of the differential
+    # Do validation of the sampling
+
+    # Make all graphs look good
+    # - [ ] GO THROUGH ALL PLOTS AND REDEF SO ITS LIKE E/E_H OR X/X_0
+
+    # Set on the long run
 
 
 
 
-# generate r_0's - set them from the same spot each time... - it doesnt mattyer probs cus we have burn in anyeway
-# run for finding the minimum energy for a given params... Prove there is some kind of convergence... If not increase runtime...
-# take those params and run for a much longer period... for results and errors...
-# reccord for seperation the d, energy and error for the optimised params
 
-# Fit to the morse potential
-# Get good results and errors out of it
-# Go through and do all my erorr prop - properly...
+
+
+
+
+

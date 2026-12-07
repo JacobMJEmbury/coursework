@@ -17,7 +17,7 @@ def cart_to_polar(r_vector):
 def Prob(theta, r):
     return np.abs(psi(theta, r))**2
 
-# Linear congruential generator... (wikipedia table used to selct... https://en.wikipedia.org/wiki/Linear_congruential_generator)
+# Linear congruential generator... (wikipedia table used to selct https://en.wikipedia.org/wiki/Linear_congruential_generator)
 # -> Actual ref here is from numerical recipies...
 
 def generate_cong(I_n, a = 1664525, c = 1013904223, m = 2**(32)):
@@ -94,7 +94,7 @@ def generate_N_metropolis_points(N, N_burn, sigma, I_prev, theta, r_pos0, total_
     return samples[N_burn:], total_counts, accepted_counts # Clip the burn
 
 # Note: N needs to be 20x larger than actual N as to avoid correlation we only take the 20th value every time...
-def generate_samples(N_burn, sigma, theta, r_pos0, seeds, N=220000, thinning_factor=20): # Function to generate independant samples
+def generate_samples(N_burn, sigma, theta, r_pos0, seeds, N=220000, thinning_factor=40): # Function to generate independant samples
     total_counts = np.zeros(len(seeds))
     accepted_counts = np.zeros(len(seeds))
     samples = []
@@ -170,7 +170,7 @@ def check_samples_confirm(samples, theta):
     sigma_2 = E
 
     #print(E>=5) This makes a mask...
-    mask = (E>=5) # Cauchran threashold
+    mask = (E>=5) # Cauchran threashold - mention in report - without it we get quite bad red
     #print(mask.sum(), N_bins)
 
     red_chi_sq = (1/(mask.sum()-1))*np.sum(((bins[mask, 1] - E[mask])**2)/(sigma_2[mask]))
@@ -322,129 +322,156 @@ def grad_decent(alpha, max_number_of_steps, error_tolerence, initial_theta, h, s
     return results[mask, :], True
 
 
-# Load in the optimised sigmas
-# _____________________________________________
+main_run = True
 
-import os
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+if main_run == True:
+    # Load in the optimised sigmas
+    # _____________________________________________
 
-base_case_optimised_sigmas = np.loadtxt(os.path.join(path, "optimised_sigmas_task_3.txt"))
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 
-# Load samples
+    # Import the optimised sigs from the task_3_1_optimise_sig.py 
 
-r_pos0 = [1, 1, 1] # This doesnt really matter as long as it isnt a p=0 point...
+    base_case_optimised_sigmas = np.loadtxt(os.path.join(path, "optimised_sigmas_task_3.txt"))
 
-# 20 randomly generated uncorrelated numbers...
-seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, -89, 39, -78, 51, 8, -92, -93, -77, -45]
+    # Load samples
 
-N_burn = 2000
+    r_pos0 = [1, 1, 1] # This doesnt really matter as long as it isnt a p=0 point...
 
-# IGNORE AND DONT QUESTION IT - MOVE ON - dont try to fix this later - this is where it should be
-# THIS WAS ORGINALLY BELOW BUT MOVED UP TO USE theta = 1 for later calcs as a standard for results...
-### REPEAT FOR theta = 2 for the table as well... Fill it out a bit
+    # 20 randomly generated uncorrelated numbers...
+    seeds = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74, 73, -89, 39, -78, 51, 8, -92, -93, -77, -45]
 
-theta = 2
-samples, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=20)
-red_chi_sq, nu = check_samples_confirm(samples = samples, theta = theta)
-print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
-# ++++))_£IJIO£@OJP£@OP£@OP@£(£)923(@£())
+    N_burn = 2000
 
-# NOTE: We scale the sigma as 1/theta as if we used the previously optimised sigs then for theta = 1, so if theta is larger than 1 then the decay is faster... Hence we need to take smaller sig steps - which is what is done!
+    # IGNORE AND DONT QUESTION IT - MOVE ON - dont try to fix this later - this is where it should be
+    # THIS WAS ORGINALLY BELOW BUT MOVED UP TO USE theta = 1 for later calcs as a standard for results...
+    ### REPEAT FOR theta = 2 for the table as well... Fill it out a bit
+    # Run with thinning factor of maybe double??? cus we are sampling way more points
 
-theta = 1
-samples, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=20)
+    theta = 2
+    samples1, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=40)
+    red_chi_sq, nu = check_samples_confirm(samples = samples1, theta = theta)
+    print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
+    # ++++))_£IJIO£@OJP£@OP£@OP@£(£)923(@£())
 
-# Test the samples confirm to the distribution
-# _____________________________________________
+    # NOTE: We scale the sigma as 1/theta as if we used the previously optimised sigs then for theta = 1, so if theta is larger than 1 then the decay is faster... Hence we need to take smaller sig steps - which is what is done!
 
-# Define the theta as something simple - theta = 1 is very simple - also dont have any rounding error attibuted to a complex sig...
-red_chi_sq, nu = check_samples_confirm(samples = samples, theta = theta)
+    theta = 1
+    samples2, acceptance_rate = generate_samples(N_burn, base_case_optimised_sigmas/theta, theta, r_pos0, seeds, N=220000, thinning_factor=40)
 
-print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
+    # Test the samples confirm to the distribution
+    # _____________________________________________
 
+    # Define the theta as something simple - theta = 1 is very simple - also dont have any rounding error attibuted to a complex sig...
+    red_chi_sq, nu = check_samples_confirm(samples = samples2, theta = theta)
 
-# Test the derivitives confirm for theta = 1
-# _____________________________________________
-
-# Clac'd from previous section 2.1
-h_optimal = 2.61*10**(-3)
-
-avg_diff, results, rs = check_lap_on_N_points(theta, h_optimal, samples)
-
-# Plot a histogram of the differences for different x samples for x : [-4sig, 4sig] <- double check this range as i forgot ...
-
-# NEED TO BIN PROPERLY
-plt.hist(rs, results)
-plt.show()
-
-print("max diff", results[np.argmax(results)])
-print("range of diff", results[np.argmax(results)] - results[np.argmin(results)])
-print("average diff", avg_diff)
-
-# -> Fix the histogram above
-# -> Run the tests
-# -> Do the dece4nt with a revised better tollerance
-# -> Do the energy at the ground state with fresh seeds
-# -> Do the 2D histogram then (add a colour bar and make it all look good...)
-# -> WRITE UP TASK 3... TALK ABOUT OPTIMISED sig in 3d... Quote the new acceptance...
-
-'''
-
-_, initial_theta = generate_cong(327)
-initial_theta = 2*np.pi*initial_theta
-
-print("initial theta is chosen between 0 and 2pi which is chosen to be:", initial_theta)
-
-results, converged = grad_decent(alpha=0.1, max_number_of_steps = 100, error_tolerence=10**(-4), initial_theta=initial_theta, h=h_optimised, sigma=base_case_optimised_sigmas, seeds=[1, 2, -1, -2], N_burn=2000, r_pos0=[1, 2, 1.5], N = 22000)
+    print("theta =", theta, "red_chi_sq", red_chi_sq, "nu", nu)
 
 
-plt.plot(results[:, 0], results[:, 1])
-plt.show()
+    # Test the derivitives confirm for theta = 1
+    # _____________________________________________
 
-print("Converged? :",converged, "|||| Converged in", len(results), "steps ||||", "converged at theta =", results[-1, 0], "for energy", results[-1, 1])
+    # Clac'd from previous section 2.1
+    h_optimal = 0.0026146732118010867
 
+    avg_diff, results, rs = check_lap_on_N_points(theta, h_optimal, samples2)
 
-# Now just take this optimum theta and do a full formal run with like 30k points?
-# _____________________________________________
+    # Plot a histogram of the differences for different x samples for x : [-4sig, 4sig] <- double check this range as i forgot ...
 
-optimal_theta = results[-1, 0]
-seeds=[1, 2, -1, -2, -3, 3, -4] # 30k runs across 7 seeds...
+    # NEED TO BIN PROPERLY
 
+    # Go all the way down small and to a larger r and then see the distribution over many bins then trim back ***
+    r_edges = np.logspace(-3, 1, 50)
 
-best_energy, best_std = avg_energy_given_theta(theta=optimal_theta, h=h_optimised, sigma=base_case_optimised_sigmas, seeds=seeds, N_burn=2000, r_pos0 = [1, 2, -1.5], N = int((30000*20/(len(seeds)))))
+    centres = []
 
-print("best energy and std:", best_energy, "+/-", best_std)
-if (np.abs(-0.5 - best_energy) <= best_std):
-    print("the result should be -0.5 (lab script ref) - so we ARE in error range!!!")
+    # define centres of the bins:
+    for i in range(len(r_edges)-1):
+        centres.append((r_edges[i]+r_edges[i+1])/2)
 
-# Why is it neccicery to do this:
-# -> In the earlier method - it would take to long if i did 30k iteratins for each theta and then created a new sigma from that...
-# -> These energies I got were good but less accurate estimates (not as many iterations means the metropolis hasnt had time to fully tend toward a red chi squared of about 1 when compared to the actual pdf distribution - so a bit noiseier...)... Running it over the full 30k iterations for an optimised theta value gave a accurate result...
+    centres = np.array(centres)
 
+    counts = []
+    err = []
 
+    for i in range(len(r_edges)-1):
+        in_the_bin_range = (r_edges[i] <= rs) & (rs < r_edges[i+1])
+        counts.append(np.sum(in_the_bin_range))
+        err.append(np.mean(results[in_the_bin_range]))
 
-# Now just need to produce the density plot
-# _____________________________________________
-# For ground state we just used the minimised theta which we just calculated for...
+    counts = np.array(counts)
+    err = np.array(err)
 
+    # mask over bins with 0 counts - so we dont have spacing
+    stuff_to_keep = counts > 0
 
-optimal_theta = results[-1, 0]
-seeds=[1, 2, -1, -2, -3, 3, -4] # 0.3M runs across 7 seeds...
+    plt.figure()
+    plt.loglog(centres[stuff_to_keep], err[stuff_to_keep], "o-")
+    plt.xlabel("r (dimensionless)")
+    plt.ylabel("Mean relitive error in laplacian (dimensionless)")
+    plt.savefig("diff_error_plot_his_task3.png", dpi=300)
 
-# Generate 0.3M samples for the plot - this is across 500 bins - so will be high resolution...
-samples, _ = generate_samples(N_burn=2000, sigma=base_case_optimised_sigmas/optimal_theta, theta=optimal_theta, r_pos0=[1, 1.5, 2], seeds = seeds, N=int(3000000*20/len(seeds)))
+    print("max diff", results[np.argmax(results)])
+    print("range of diff", results[np.argmax(results)] - results[np.argmin(results)])
+    print("average diff", avg_diff)
+    print("minimum diff", results[np.argmin(results)])
 
-# Plot with a histogram...
+    # -> Do the dece4nt with a revised better tollerance
 
-samples_x, samples_y = samples[:, 0], samples[:, 1]
+    _, initial_theta = generate_cong(327)
+    initial_theta = 2*np.pi*initial_theta
 
-#matplotlib.pyplot.hist2d(x, y, bins=10, *, range=None, density=False, weights=None, cmin=None, cmax=None, data=None, **kwargs)
+    print("initial theta is chosen between 0 and 2pi which is chosen to be:", initial_theta)
 
-plt.figure()
-plt.hist2d(samples_x, samples_y, bins=300, range=[[-2.5, 2.5],[-2.5, 2.5]])
-plt.gca().set_aspect("equal")
-plt.xlabel("x")
-plt.ylabel("y")
-plt.title(f"Ground state probability density of the wavefunction (projected on x-y plane)\nFor minimised theta = {optimal_theta:.4f}")
-plt.show()
-'''
+    # Error tolerance
+
+    # Need to make the seeds smaller cus this is takign way way way too long - using seeds2 just for this then run properly later on converged value...
+    seeds2 = [63, -72, -94, 89, -30, -38, -43, -65, 88, -74]
+
+    results, converged = grad_decent(alpha=0.1, max_number_of_steps = 200, error_tolerence=10**(-6), initial_theta=initial_theta, h=h_optimal, sigma=base_case_optimised_sigmas, seeds=seeds2, N_burn=2000, r_pos0=[1, 2, 1.5], N = 22000)
+
+    plt.figure()
+    plt.plot(results[:, 0], results[:, 1], "o-")
+    plt.xlabel("Theta (dimensionless)")
+    plt.ylabel("Energy (dimensionless)")
+    plt.savefig("convergence_plot.png", dpi=300)
+
+    # the 0s are maqsked so this is fine for len
+    print("Converged? :",converged, "|||| Converged in", len(results), "steps |||", "converged at theta =", results[-1, 0], "for energy", results[-1, 1])
+    optimal_theta = results[-1, 0]
+
+    # -> Do the energy fully computed for a long time at the ground state above was run over only 22k steps so with a thinning factor of 40 thats pretty dog ... at the ground state...
+    seeds_new = [17, -56, 42, -11, 97, -28, 5, -83, 66, -19]
+    new_samples, _ = generate_samples(N_burn, base_case_optimised_sigmas/optimal_theta, optimal_theta, r_pos0, seeds_new, N=220000, thinning_factor=40)
+    best_energy, best_std = avg_energy_given_theta(optimal_theta, new_samples, h_optimal)
+
+    print("best energy and std:", best_energy, "+/-", best_std)
+    if (np.abs(-0.5 - best_energy) <= best_std):
+        print("the result should be -0.5 (lab script ref) - so we ARE in error range!!!")
+
+    # Why is it neccicery to do this: (write up in report - so i dont bloody forget)
+    # -> In the earlier method - it would take to long if i did 30k iteratins for each theta and then created a new sigma from that...
+    # -> These energies I got were good but less accurate estimates (not as many iterations means the metropolis hasnt had time to fully tend toward a red chi squared of about 1 when compared to the actual pdf distribution - so a bit noiseier...)... Running it over the full 30k iterations for an optimised theta value gave a accurate result...
+
+    np.savetxt(os.path.join(path, "optimal_theta.txt"), np.array([optimal_theta]))
+    np.savetxt(os.path.join(path, "best_energy_and_theta_forH.txt"), np.array([best_energy, best_std]))
+
+    # -> Do the 2D histogram then (add a colour bar and make it all look good...)
+
+    # Generate 5M samples for each seed the plot - this is across 500 bins - so will be high resolution...
+    samples, _ = generate_samples(N_burn=2000, sigma=base_case_optimised_sigmas/optimal_theta, theta=optimal_theta, r_pos0=[1, 1.5, 2], seeds = seeds_new, N=(int(5000000*20/len(seeds_new))+N_burn), thinning_factor=20)
+
+    # Plot with a histogram... (only for x and y)
+
+    samples_x, samples_y = samples[:, 0], samples[:, 1]
+
+    plt.figure()
+    plt.hist2d(samples_x, samples_y, bins=500, range=[[-3, 3],[-3, 3]])
+    plt.gca().set_aspect("equal")
+    plt.colorbar(label="Counts")
+    plt.xlabel("x (dimensionless)")
+    plt.ylabel("y (dimensionless)")
+    plt.savefig("histogram2Dplot.png", dpi=300)
+
+    # Fix up for the optimise sig thing...
