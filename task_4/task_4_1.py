@@ -633,9 +633,9 @@ if run_main == True:
     '''
 
     # Now run the gradient decent algo for all of the different seperations d...
-    lower_bound_d = 0.5
-    upper_bound_d = 4
-    number_of_ds = 20
+    lower_bound_d = 10
+    upper_bound_d = 10
+    number_of_ds = 1
     long_run_N = 400000
     alpha = 0.1
     max_number_of_steps = 300 # chosen from the previous run
@@ -653,7 +653,7 @@ if run_main == True:
 
 results = np.loadtxt(os.path.join(path, "task_4_ground_energys.txt"))
 
-run_2 = True
+run_2 = False
 
 if run_2 == True:
 
@@ -690,14 +690,14 @@ if run_2 == True:
     
 
 
-run3 = True
+run3 = False
 
 if run3 == True:
     pass
     # Save the params and their errors worked out with the hessian - check if this method is right - assume its gotta be
 
 
-run4 = True
+run4 = False
 if run4 == True:
     pass
 
