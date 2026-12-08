@@ -591,7 +591,7 @@ def grad_decent_for_morse_fit(alpha, max_number_of_steps, break_if_this, E_singl
     return results[:count+1]
     
 
-run_main = True
+run_main = False
 
 if run_main == True:
     # MAIN CALLING CODE FROM HERE:
@@ -653,7 +653,7 @@ if run_main == True:
 
 results = np.loadtxt(os.path.join(path, "task_4_ground_energys_PROPER.txt"))
 
-run_2 = False
+run_2 = True
 
 if run_2 == True:
 
@@ -666,9 +666,10 @@ if run_2 == True:
     # doeznt work well for larger d so I am goin to clip in the function... This is from trial and error - come back later and fixc - literature or my code is just wrong?
     
     # EYEBALLED - is there a numerical way to do this
-    d_ref_range = [0.5, 4]
+    d_ref_range = [0.7, 2.5]
 
     mask_for_d_to_stop_weird = (results[:, 0] >= d_ref_range[0]) & (results[:, 0] <= d_ref_range[1])
+    results3 = results.copy()
     results = results[mask_for_d_to_stop_weird]
 
     # 0.1 was way overhsooting - is this val ok?
@@ -687,9 +688,25 @@ if run_2 == True:
     np.savetxt(os.path.join(path, "morse_fit_decent_results_from_pen_run.txt"), results2)
 
     # Plot the points and fitted function for the morse - [With error bars]
+
+    ds, Es, E_err = results3[:, 0], results3[:, 7], results3[:, 8]
+    D, a, r0 = results2[-1, 0], results2[-1, 1], results2[-1, 2]
+    ds_lin = np.linspace(0.5, 4, 500)
+    V_morse = morse_potential(D, a, r0, ds_lin, E_single)
+
+    print("D diff:" + str(D-0.17) + "r0 diff:" + str(r0-1.4))
+    print("D:" + str(D))
+    print("r0:" + str(r0))
+    print("red chi sq:" + str(results2[-1, 3]))
+
+    plt.plot(ds_lin, V_morse, label="Morse fit")
+    plt.xlabel(r"V_{morse} (eV) ")
+    plt.ylabel(r"Atomic seperation d (Bohr r_0)")
+    plt.errorbar(ds, Es, yerr=E_err, fmt="o", color="green", label="fitted points", capsize=3)
+    plt.errorbar(ds[~mask_for_d_to_stop_weird], Es[~mask_for_d_to_stop_weird], yerr=E_err[~mask_for_d_to_stop_weird], fmt="o", color="red", label="not fitted points")
+    plt.legend()
+    plt.savefig(os.path.join(path, "morse_fit_plot.png"), dpi=300)
     
-
-
 run3 = False
 
 if run3 == True:
@@ -701,7 +718,7 @@ run4 = False
 if run4 == True:
     pass
 
-    # Plot the 2D histogram (for d = 1.4) - from earlier results - bit of a weird order to put in but rered manual and thought i should recreate the plot
+    # extension...
 
 
 
