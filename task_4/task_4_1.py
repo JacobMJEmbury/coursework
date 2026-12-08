@@ -551,39 +551,44 @@ def partial_of_red_chi_squared_wrt_param(D, a, r_0, dists, energy_form_numerical
     v = len(dists) - 3 # minus 3 as we are are fitting 3 params
 
     # common term is between all of this - i have been confused by this before - dont question it - weird way of doing it but I didnt want to write out 3 long redundant lines
-    common_term = (-1/(v))*(2*np.sum((energy_form_numerical - morse_potential(D, a, r_0, dists, E_single))/(sig_2_form_numerical_err)**2))
+    common_term = (((energy_form_numerical - morse_potential(D, a, r_0, dists, E_single))/(sig_2_form_numerical_err)**2))
 
     wrt_D = (1-np.exp(-a*(dists - r_0)))**2 - 1
     wrt_a = (2*D*(dists - r_0)*np.exp(-a*(dists - r_0))*(1-np.exp(-a*(dists - r_0))))
     wrt_r_0 = -2*D*a*(np.exp(-a*(dists - r_0)))*(1 - np.exp(-a*(dists - r_0)))
 
-    return np.array([common_term + wrt_D, common_term + wrt_a, common_term + wrt_r_0])
+    return np.array([(-2/(v))*np.sum(common_term*wrt_D), (-2/(v))*np.sum(common_term*wrt_a), (-2/(v))*np.sum(common_term*wrt_r_0)]), v # return nu as well...
 
 
-
-def grad_decent_for_morse_fit(alpha, max_number_of_steps, E_single, initial_params, h, sigmas, seeds, N_burn, r_pos_both0, initial_thetas, lower_bound_d, upper_bound_d, number_of_ds, long_run_N, thinning_sample_factor=50, N_metropolis_samples = 220000):
+def grad_decent_for_morse_fit(alpha, max_number_of_steps, break_if_this, E_single, initial_params, results_from_numerical_approach):
     # Initially set params to max
     params_n_1 = np.full((3), np.inf)
     params_n = initial_params
     count = 0
 
-    results_from_numerical_approach = get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor, N_metropolis_samples)
-
-    results = np.zeros((len(results_from_numerical_approach[:, 0]), 3))
+    results = np.zeros((max_number_of_steps, 4))
 
     for step in range(max_number_of_steps):
         if count != 0:
             params_n = params_n_1
 
         # FIX THETA SCALING FOR sigmas ghere!
-        partial_update_term = partial_of_red_chi_squared_wrt_param(params_n[0], params_n[1], params_n[2], results_from_numerical_approach[:, 0], results_from_numerical_approach[:, 7], results_from_numerical_approach[:, 8], E_single)
+        partial_update_term, v = partial_of_red_chi_squared_wrt_param(params_n[0], params_n[1], params_n[2], results_from_numerical_approach[:, 0], results_from_numerical_approach[:, 7], results_from_numerical_approach[:, 8], E_single)
         params_n_1 = grad_decent_step_for_morse(params_n, partial_update_term, alpha)
 
+        # save those para
         results[count, 0], results[count, 1], results[count, 2] = params_n
+        # save the red as its going so it could be plotted with steps or maybe against params??? Would that be a good plot for report - ask demo.
+
+        v = (len(results_from_numerical_approach[:, 0])-3) # minus 3 as we fit 3 params in the equation - already gone over this and returned somehwere but didnt pass in...
+        results[count, 3] = (1/v)*np.sum(((results_from_numerical_approach[:, 7] - morse_potential(params_n[0], params_n[1], params_n[2], results_from_numerical_approach[:, 0], E_single))/(results_from_numerical_approach[:, 8]))**2)
+
+        if count > 0 and np.abs(results[count, 3] - results[count-1, 3]) <= break_if_this:
+            break
 
         count += 1
 
-    return results
+    return results[:count+1]
     
 
 run_main = True
@@ -640,28 +645,73 @@ if run_main == True:
 
     seeds = [34, -61, 78, -7, 53, -45, 91, -14, -88] # 10 random seeds
 
+    # Im actually god teir smart - once the decent has ran - it just goes through and does a nice long run like from 3 but for each theta at each d... GIVE ME A MEDAL
+    # IT USES NEW SEEDS FROM THE SAME FREEKIN SEEDS PACK... IM NOT ON THIS LEVEL
     results = get_ground_E_by_d(lower_bound_d, upper_bound_d, number_of_ds, long_run_N, alpha, max_number_of_steps, initial_thetas, h, sigmas, seeds, N_burn, thinning_sample_factor=50, N_metropolis_samples = 22000)
     print(results) # this is saved so its fine!
 
 
+results = np.loadtxt(os.path.join(path, "task_4_ground_energys.txt"))
+
+run_2 = True
+
+if run_2 == True:
 
     # Now write out function for the gradient decent for the morse fit...
 
+    max_number_of_steps = 500000 # ideally cus we can we dont want to break unless we have too... - also we have like no time per one on this cus we just computing a differential and summing so this wont be long - unlike the whole sampling situation before!
+    initial_params = np.array([0.17, 1, 1.4])
 
+    # the morse potential fit is shit - doesnt seem to work???
+    # doeznt work well for larger d so I am goin to clip in the function... This is from trial and error - come back later and fixc - literature or my code is just wrong?
+    
+    # EYEBALLED - is there a numerical way to do this
+    d_ref_range = [0.5, 4]
+
+    mask_for_d_to_stop_weird = (results[:, 0] >= d_ref_range[0]) & (results[:, 0] <= d_ref_range[1])
+    results = results[mask_for_d_to_stop_weird]
+
+    # 0.1 was way overhsooting - is this val ok?
+    alpha_refined = 1*10**(-8)
+
+    # make the fit very good - can afford many iterations
+    # this defines the difference we allow... Want it to fit well so 10**-9?
+    break_if_this = 1*10**(-9)
+
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+    E_single, err_in_E_single = np.loadtxt(os.path.join(path, "best_energy_and_theta_forH.txt"))
+    
+    results2 = grad_decent_for_morse_fit(alpha_refined, max_number_of_steps, break_if_this, E_single, initial_params, results_from_numerical_approach = results)
+
+    np.savetxt(os.path.join(path, "morse_fit_decent_results_from_pen_run.txt"), results2)
 
     # Plot the points and fitted function for the morse - [With error bars]
+    
+
+
+run3 = True
+
+if run3 == True:
+    pass
+    # Save the params and their errors worked out with the hessian - check if this method is right - assume its gotta be
+
+
+run4 = True
+if run4 == True:
+    pass
+
+    # Plot the 2D histogram (for d = 1.4) - from earlier results - bit of a weird order to put in but rered manual and thought i should recreate the plot
 
 
 
-    # Save the params and their errors worked out with the hessian
 
 
+'''
+If you're short on space, skip the plot and use one sentence instead: give the average energy over steps 150 to 200 and over steps 250 to 300, and say they agree. That backs up the choice without taking up figure space.
+'''
 
-    # Do validation of the differential
-    # Do validation of the sampling
 
-    # Make all graphs look good
-    # - [ ] GO THROUGH ALL PLOTS AND REDEF SO ITS LIKE E/E_H OR X/X_0
 
     # Set on the long run
 
