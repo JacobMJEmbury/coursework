@@ -651,7 +651,7 @@ if run_main == True:
     print(results) # this is saved so its fine!
 
 
-results = np.loadtxt(os.path.join(path, "task_4_ground_energys.txt"))
+results = np.loadtxt(os.path.join(path, "task_4_ground_energys_PROPER.txt"))
 
 run_2 = False
 
