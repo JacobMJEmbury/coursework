@@ -374,11 +374,11 @@ for n in [0, 1, 2, 3,4]:
     else:
         axes[n].set_xlim([-4, 4])
     
-    axes[n].set_xlabel("x (dimensionless)", fontsize = 10)
-    axes[n].set_ylabel("Counts", fontsize = 10)
-    axes[n].set_title(lab, fontsize = 12)
-    axes[n].tick_params(labelsize=9)
+    axes[n].set_title(lab, fontsize = 13)
+    axes[n].tick_params(labelsize=10)
 
+fig.supxlabel("$x$ ($x_0$)", fontsize = 13)
+fig.supylabel("Counts", fontsize = 13)
 fig.tight_layout()
 fig.savefig("figure_2_2_hist.png", dpi=300, bbox_inches="tight")
 

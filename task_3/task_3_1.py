@@ -466,12 +466,13 @@ if main_run == True:
 
     samples_x, samples_y = samples[:, 0], samples[:, 1]
 
-    plt.figure()
-    plt.hist2d(samples_x, samples_y, bins=500, range=[[-3, 3],[-3, 3]])
+    plt.figure(figsize=(6, 4.2))
+    plt.hist2d(samples_x, samples_y, bins=150, range=[[-3, 3],[-3, 3]])
     plt.gca().set_aspect("equal")
     plt.colorbar(label="Counts")
-    plt.xlabel("x (dimensionless)")
-    plt.ylabel("y (dimensionless)")
-    plt.savefig("histogram2Dplot.png", dpi=300)
+    plt.tick_params(labelsize=8)
+    plt.xlabel(r"$x$ ($a_0$)", fontsize=13)
+    plt.ylabel(r"$y$ ($a_0$)", fontsize = 13)
+    plt.savefig("histogram2Dplot.png", dpi=300, bbox_inches="tight")
 
     # Fix up for the optimise sig thing...

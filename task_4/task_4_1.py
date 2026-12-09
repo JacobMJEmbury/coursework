@@ -3,6 +3,63 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+
+# USED LATER FOR ERRORS:
+seeds_ult = np.array([ # 500 random generated numbers - taken from online - none repeating
+    40827, 91640, 64606, 67857, -16768, 70269, -74422, -37691, 92145, -56390,
+    1998, -63528, -72666, 44471, 63857, -23051, 56300, 62867, -12094, 31097,
+    -65277, 51714, 26647, -38535, -67148, -53538, -15055, -52671, -74653, -48484,
+    10913, -77929, -76789, 96154, 10488, 1150, -25549, -14331, 10030, 72302,
+    29137, -78745, -90515, 33914, 82933, 81660, 20753, -28714, 12776, 16636,
+    16015, 85622, 72827, 91262, 39662, 88145, 37964, -75995, -44819, -75706,
+    -28294, 17247, 16483, -52089, 29709, -28746, 12853, 23212, -4831, 39001,
+    60691, -87800, 37420, 16884, 65241, -68865, -40149, -57862, 99987, -48926,
+    98356, 4906, -94125, 95070, -36617, 61403, 74158, 84840, -28632, -38434,
+    56413, 98571, -44630, 33533, 84308, 53465, -97511, -31214, 25166, -87987,
+    -37030, -44201, 38504, 27423, -93150, 79140, -22305, 26202, 56900, 73014,
+    -81698, 66228, -47822, 53346, 75383, -27085, 96666, -97657, 80664, -8356,
+    94939, -48538, -28318, -72683, 4162, 98375, -82114, 61896, 85557, -72617,
+    59811, -30729, -59723, 32386, -71047, -54568, 16428, -18380, 55345, -56863,
+    -15641, 87962, 94959, 33635, 50994, 90604, 56137, -23503, -23786, -68399,
+    88349, 71067, -82564, -85275, 42347, 86751, 68632, -33144, 3057, -96495,
+    -8199, 74120, 37464, -75843, 44170, 24703, -91007, 6552, -87052, -41103,
+    79923, -3413, -48449, 11890, -18150, 69244, 75970, 71978, 5959, 60533,
+    49669, -56524, 31511, 53604, -65377, -58323, -59430, -84742, -99570, 52351,
+    -99670, 37317, 80189, -95233, 54348, 63829, 23680, -63649, 38877, -3045,
+    10473, -90998, 62108, 11885, -53558, 79127, -72476, 62567, -68537, 48881,
+    -82065, -98046, 64724, -92189, -94598, 75749, -73937, -29563, -36512, 39259,
+    64188, 64471, -82644, 31320, 48743, 5884, 51599, 32170, -76399, 81871,
+    -13317, 48618, -79954, -77743, 25342, 17902, 35217, -29081, -50574, -1811,
+    -62335, -38750, 4858, -32376, 58140, 59021, 96086, -70335, 4953, 53419,
+    68924, 18761, 14753, -43772, -12566, 25499, -14348, 74365, 45951, 69447,
+    43727, -34965, -26850, -78572, -3515, 92882, -83520, -19418, 25660, 94789,
+    4746, -79903, 24530, -39962, 61051, 22412, 34453, 42530, -26418, 63527,
+    -95809, 80091, -83116, -10930, 11462, -66831, 33049, -77761, 75049, 74315,
+    -83806, -41477, -94067, 72449, 69737, 69040, -70448, 81095, -48751, 64300,
+    -52764, -26471, -36235, -9546, -66738, 96936, 44569, 21510, 41140, 60616,
+    81390, -61828, 29854, -55314, -6011, 20323, 47621, -65196, 82608, -55124,
+    554, 86259, 82275, 25252, -47643, 63087, -57185, 51661, 90563, 97834,
+    48061, 12488, -59168, 67814, -62286, 83081, -10486, 71578, -80042, -47684,
+    20550, -82168, 56076, 62986, 34085, 4051, 14844, 69475, 5593, -4282,
+    -65577, 14317, -20287, -34998, -260, 91427, 24541, -29775, -17889, -49428,
+    -75392, -60278, 61705, -31508, 1034, -71570, 47705, 84584, 40155, -68466,
+    5103, 60913, -42460, -24310, 27268, 40730, 89190, 93931, -74211, 62797,
+    -41026, 59302, 97572, 76245, -39573, 10693, 74015, -12454, 89687, 5025,
+    -72079, -97550, -9834, -59674, 5251, 1266, 69706, -34772, -82467, 36056,
+    -21545, 75541, 51780, 57498, -18524, -16546, -95152, 97242, -12755, 85422,
+    -28247, -11214, -1302, -71920, -28194, -83053, 23401, -19055, -16229, 8806,
+    -20788, 26308, 75166, -4226, -99358, 58805, 48508, -20391, 733, -23059,
+    -40656, -99012, -6759, 30441, 42170, 19918, -39712, 45016, 52330, 95231,
+    -50616, 76022, 73235, -11502, 79823, -51035, 87951, 27850, 60673, -48377,
+    67585, 58729, 2675, -48014, 36819, -6189, 29179, 53387, -93959, -54919,
+    -27080, 39131, 44081, 86488, 6350, 49091, -89840, -90284, -88549, -53595,
+    -92558, 78695, -69723, -76292, 31080, -28325, 75431, 35154, -78842, 75200,
+    -9988, -95023, 46814, 17057, 39966, -66623, -95321, -73413, -49913, 59682,
+    -44586, -36505, 60345, 14221, -72276, 91885, -61180, 54414, -30411, 23959])
+
+
+
+
 # q_1 and q_2 are set as static positions in the Born-Oppnheimer approx. The nuclei are treated as fixed point charges as much more heavy than electrons...
 
 # Sample for r_1 and r_2 pairs (positions of each electron - in 3D)... So then we can put this into psi with thetas and get our psi...
@@ -524,6 +581,18 @@ def draw_histogram(dist, samples):
 
     #matplotlib.pyplot.hist2d(x, y, bins=10, *, range=None, density=False, weights=None, cmin=None, cmax=None, data=None, **kwargs)
 
+    plt.figure(figsize=(6, 4.2))
+    plt.hist2d(samples_x, samples_y, bins=150, range=[[-3, 3],[-3, 3]])
+    plt.gca().set_aspect("equal")
+    plt.colorbar(label="Counts")
+    plt.tick_params(labelsize=8)
+    plt.xlabel(r"$x$ ($a_0$)", fontsize=13)
+    plt.ylabel(r"$y$ ($a_0$)", fontsize = 13)
+    name = "density_plot_for" + str(dist) + ".png"
+    plt.savefig(os.path.join(path, name), dpi=300, bbox_inches="tight")
+    plt.close()
+
+    '''
     plt.figure()
     plt.hist2d(samples_x, samples_y, bins=200, range=[[-4, 4], [-4, 4]])
     plt.gca().set_aspect("equal")
@@ -533,6 +602,7 @@ def draw_histogram(dist, samples):
     name = "density_plot_for" + str(dist) + ".png"
     plt.savefig(os.path.join(path, name), dpi=300, bbox_inches="tight")
     plt.close()
+    '''
 
 
 # Now need to do gradient decent to fit the V_Morse curve to the data I have from get_ground_E_by_d
@@ -633,9 +703,9 @@ if run_main == True:
     '''
 
     # Now run the gradient decent algo for all of the different seperations d...
-    lower_bound_d = 10
-    upper_bound_d = 10
-    number_of_ds = 1
+    lower_bound_d = 0.5
+    upper_bound_d = 4
+    number_of_ds = 20
     long_run_N = 400000
     alpha = 0.1
     max_number_of_steps = 300 # chosen from the previous run
@@ -653,7 +723,7 @@ if run_main == True:
 
 results = np.loadtxt(os.path.join(path, "task_4_ground_energys_PROPER.txt"))
 
-run_2 = True
+run_2 = False
 
 if run_2 == True:
 
@@ -699,45 +769,175 @@ if run_2 == True:
     print("r0:" + str(r0))
     print("red chi sq:" + str(results2[-1, 3]))
 
-    plt.plot(ds_lin, V_morse, label="Morse fit")
-    plt.xlabel(r"V_{morse} (eV) ")
-    plt.ylabel(r"Atomic seperation d (Bohr r_0)")
-    plt.errorbar(ds, Es, yerr=E_err, fmt="o", color="green", label="fitted points", capsize=3)
-    plt.errorbar(ds[~mask_for_d_to_stop_weird], Es[~mask_for_d_to_stop_weird], yerr=E_err[~mask_for_d_to_stop_weird], fmt="o", color="red", label="not fitted points")
+    plt.figure(figsize=(6, 4.2))
+    plt.plot(ds_lin, V_morse, label="Morse fit", color="black")
+    plt.ylabel(r"Ground state energy ($E_h$)", fontsize=13)
+    plt.xlabel(r"Internuclear Separation $d$ ($a_0$)", fontsize=13)
+    plt.tick_params(labelsize=9)
+    plt.errorbar(ds, Es, yerr=E_err, fmt="o", color="green", label="Fitted points", capsize=3)
+    plt.errorbar(ds[~mask_for_d_to_stop_weird], Es[~mask_for_d_to_stop_weird], yerr=E_err[~mask_for_d_to_stop_weird], fmt="o", color="red", label="Not fitted points")
     plt.legend()
-    plt.savefig(os.path.join(path, "morse_fit_plot.png"), dpi=300)
+    plt.savefig(os.path.join(path, "morse_fit_plot.png"), dpi=300, bbox_inches="tight")
     
 run3 = False
-
 if run3 == True:
-    pass
+
+    max_number_of_steps = 500000 # ideally cus we can we dont want to break unless we have too... - also we have like no time per one on this cus we just computing a differential and summing so this wont be long - unlike the whole sampling situation before!
+    initial_params = np.array([0.17, 1, 1.4])
+
+    # the morse potential fit is shit - doesnt seem to work???
+    # doeznt work well for larger d so I am goin to clip in the function... This is from trial and error - come back later and fixc - literature or my code is just wrong?
+    
+    # EYEBALLED - is there a numerical way to do this
+    d_ref_range = [0.7, 2.5]
+
+    mask_for_d_to_stop_weird = (results[:, 0] >= d_ref_range[0]) & (results[:, 0] <= d_ref_range[1])
+    results3 = results.copy()
+    results = results[mask_for_d_to_stop_weird]
+
+    # 0.1 was way overhsooting - is this val ok?
+    alpha_refined = 1*10**(-8)
+
+    # make the fit very good - can afford many iterations
+    # this defines the difference we allow... Want it to fit well so 10**-9?
+    break_if_this = 1*10**(-9)
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+    E_single, err_in_E_single = np.loadtxt(os.path.join(path, "best_energy_and_theta_forH.txt"))
+
+    # cus we doing loking 500x20 iterations - will take a long time so just start off from the best params to cut that a bit hopefully...
+    best_params= np.loadtxt(os.path.join(path, "morse_fit_decent_results_from_pen_run.txt"))[-1,:3]
+    
+
+
+    # Need to determine the errors...
+    # the energy is in results3 in the cols 7 and 8
+
+    Energy, Enery_err = results[:, 7], results[:, 8]
+    results4 = results.copy()
+
+    results_imperical = [[], [], []]
+
+    for seed in seeds_ult:
+        I_prev = seed
+        for e in range(len(Energy)):
+            results4[e, 7], I_prev = sampling_guassian(I_prev=I_prev, mu = Energy[e], sigma=Enery_err[e])
+        results2 = grad_decent_for_morse_fit(alpha_refined, max_number_of_steps, break_if_this, E_single, best_params, results_from_numerical_approach = results4)
+        D, a, r0 = results2[-1, 0], results2[-1, 1], results2[-1, 2]
+        results_imperical[0].append(D)
+        results_imperical[1].append(a)
+        results_imperical[2].append(r0)
+
+    def find_std(arr):
+        arr_nu = np.array(arr)
+        mean = np.sum(arr_nu)/len(arr_nu)
+        return np.sqrt(((np.sum((arr_nu - mean)**2)))/(len(arr_nu)- 1))
+
+    print("D_err:" + str(find_std(results_imperical[0])))
+    print("a_err:" + str(find_std(results_imperical[1])))
+    print("r0_err:" + str(find_std(results_imperical[2])))
+
     # Save the params and their errors worked out with the hessian - check if this method is right - assume its gotta be
 
 
 run4 = False
 if run4 == True:
-    pass
+    # at step 150 energy stops changing - so run 50 gradient descent steps first to get near the minimum then do it
+    # Newtons method diverges if far from it - then plug thos e in for the intiial params...
 
+    # Load in E_single and the stuff i need...
+
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+    E_single, err_in_E_single = np.loadtxt(os.path.join(path, "best_energy_and_theta_forH.txt"))
+    d_ref_range = [0.7, 2.5]
+    mask_for_d_to_stop_weird = (results[:, 0] >= d_ref_range[0]) & (results[:, 0] <= d_ref_range[1])
+    results = results[mask_for_d_to_stop_weird]
+    ds, Es, E_err = results[:, 0], results[:, 7], results[:, 8]
+    v = len(ds)-3
+
+    # get the 50th run in...
+    best_params= np.loadtxt(os.path.join(path, "morse_fit_decent_results_from_pen_run.txt"))[50,:3]
+
+    # get the chi as a function of the 3 params - return the value
+
+    def get_red_chi_sq(D, a, r_0, Es, ds, Es_err, E_single, v):
+        return (1/v)*np.sum(((Es - morse_potential(D, a, r_0, ds, E_single))/(Es_err))**2)
+
+    # get hessian by central diff w step size 10^-6 (to be safe - idk what a good would be but lower than one i found earlier...?)- use eqn from notes... ref notes in report (maybe make this a function)
+
+    def solve_hessian(D, a, r0, Es, ds, Es_err, E_single, v):
+        h_safe = 10**(-6)
+        e0, e1, e2 = np.array([1, 0, 0]), np.array([0, 1, 0]), np.array([0, 0, 1])
+        e = [e0, e1, e2]
+        H = np.zeros((3, 3))
+
+        params = np.array([D, a, r0])
+
+        for i in range(3):
+            diff_plus = params + h_safe*e[i]
+            diff_minus = params - h_safe*e[i]
+            H[i, i] = (get_red_chi_sq(diff_plus[0], diff_plus[1], diff_plus[2], Es, ds, Es_err, E_single, v) -2*get_red_chi_sq(params[0], params[1], params[2], Es, ds, Es_err, E_single, v) + get_red_chi_sq(diff_minus[0], diff_minus[1], diff_minus[2], Es, ds, Es_err, E_single, v))/ (h_safe**2)
+
+        for i in range(3):
+            for j in range(3):
+                if i != j:
+                    plus_plus = params + h_safe*e[i] + h_safe*e[j]
+                    plus_minus = params + h_safe*e[i] - h_safe*e[j]
+                    minus_plus = params - h_safe*e[i] + h_safe*e[j]
+                    minus_minus = params - h_safe*e[i] - h_safe*e[j]
+                    H[i, j] = (get_red_chi_sq(plus_plus[0], plus_plus[1], plus_plus[2], Es, ds, Es_err, E_single, v) -get_red_chi_sq(plus_minus[0], plus_minus[1], plus_minus[2], Es, ds, Es_err, E_single, v) - get_red_chi_sq(minus_plus[0], minus_plus[1], minus_plus[2], Es, ds, Es_err, E_single, v) + get_red_chi_sq(minus_minus[0], minus_minus[1], minus_minus[2], Es, ds, Es_err, E_single, v))/ (4*h_safe**2)
+
+        return H
+
+    # get the gradient with the partial...wrt param
+    # get the solve - dont bother with a LU in 3D - find a numpy function to do it... this is ext so i dont think this matters
+
+    def solve(D, a, r0, Es, Es_err, E_single, v, ds):
+        gradient, _ = partial_of_red_chi_squared_wrt_param(D, a, r0, ds, Es, Es_err, E_single)
+        delta = np.linalg.solve(solve_hessian(D, a, r0, Es, ds, Es_err, E_single, v), -1*gradient)
+        return delta
+
+    # keep going until the delta goes to like 10^-9 as before - the stopping factor - set a max runs of 300
+    break_if_this = 1*10**(-9)
+    count = 0
+
+    delta_mod = np.inf
+
+    res_final_thingnggg = np.zeros((500, 5))
+
+    D, a, r0 = best_params
+
+    res_final_thingnggg[count, 0] = D
+    res_final_thingnggg[count, 1] = a
+    res_final_thingnggg[count, 2] = r0
+    res_final_thingnggg[count, 3] = 1000000
+    res_final_thingnggg[count, 4] = get_red_chi_sq(D, a, r0, Es, ds, E_err, E_single, v)
+
+    while delta_mod >= break_if_this:
+        count += 1
+        if count >= 500:
+            break
+        delta = solve(D, a, r0, Es, E_err, E_single, v, ds)
+        D += delta[0]
+        a += delta[1]
+        r0 += delta[2]
+
+        delta_mod = np.linalg.norm(delta)
+
+        res_final_thingnggg[count, 0] = D
+        res_final_thingnggg[count, 1] = a
+        res_final_thingnggg[count, 2] = r0
+        res_final_thingnggg[count, 3] = delta_mod
+        res_final_thingnggg[count, 4] = get_red_chi_sq(D, a, r0, Es, ds, E_err, E_single, v)
+
+    print(res_final_thingnggg[:count, :])
+    np.savetxt(os.path.join(path, "newton_mehtod.txt"), res_final_thingnggg)
+
+    # store the params and red chi and the delta for each run... Just prove it confirms...
+    # MAYBE? Show in a table in the report to compare...
+    # Dont know how i would compute errors for this but i cba...
     # extension...
 
-
-
-
-
-'''
-If you're short on space, skip the plot and use one sentence instead: give the average energy over steps 150 to 200 and over steps 250 to 300, and say they agree. That backs up the choice without taking up figure space.
-'''
-
-
-
     # Set on the long run
-
-
-
-
-
-
-
-
-
 
