@@ -16,7 +16,7 @@ def hermite(n, x):
     elif n == 4:
         return 16*x**4 - 48*x**2 + 12
     else:
-        return 0 # This should never be called...
+        return "cooked if here" # This should never be called...
 
 def psi(n, x):
     return hermite(n, x)*(np.exp(-x**2/2))
@@ -25,18 +25,18 @@ def psi(n, x):
 # FOr the expected bias
 def psi_6th_der(n, x):
     if n == 0:
-        poly = x**6 - 15*x**4 + 45*x**2 - 15
+        poly_bit = x**6 - 15*x**4+ 45*x**2 - 15
     elif n == 1:
-        poly = 2*x**7 - 42*x**5 + 210*x**3 - 210*x
+        poly_bit = 2*x**7- 42*x**5 + 210*x**3 -210*x
     elif n == 2:
-        poly = 4*x**8 - 110*x**6 + 810*x**4 - 1590*x**2 + 390
+        poly_bit = 4*x**8 - 110*x**6 + 810*x**4 - 1590*x**2 + 390
     elif n == 3:
-        poly = 8*x**9 - 276*x**7 + 2772*x**5 - 8820*x**3 + 6300*x
+        poly_bit = 8*x**9 - 276*x**7 + 2772*x**5 - 8820*x**3+ 6300*x
     elif n == 4:
-        poly = 16*x**10 - 672*x**8 + 8748*x**6 - 40500*x**4 + 55980*x**2 - 10260
+        poly_bit = 16*x**10 -672*x**8 + 8748*x**6 - 40500*x**4 + 55980*x**2 - 10260
     else:
         return "cooked if here"
-    return poly*np.exp(-x**2/2)
+    return poly_bit*np.exp(-x**2/2)
 
 
 

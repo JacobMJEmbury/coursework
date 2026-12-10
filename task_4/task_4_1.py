@@ -582,7 +582,7 @@ def draw_histogram(dist, samples):
     #matplotlib.pyplot.hist2d(x, y, bins=10, *, range=None, density=False, weights=None, cmin=None, cmax=None, data=None, **kwargs)
 
     plt.figure(figsize=(6, 4.2))
-    plt.hist2d(samples_x, samples_y, bins=150, range=[[-3, 3],[-3, 3]])
+    plt.hist2d(samples_x, samples_y, bins=90, range=[[-3, 3],[-3, 3]])
     plt.gca().set_aspect("equal")
     plt.colorbar(label="Counts")
     plt.tick_params(labelsize=8)
@@ -703,8 +703,8 @@ if run_main == True:
     '''
 
     # Now run the gradient decent algo for all of the different seperations d...
-    lower_bound_d = 0.5
-    upper_bound_d = 4
+    lower_bound_d = 0.7
+    upper_bound_d = 2.5
     number_of_ds = 20
     long_run_N = 400000
     alpha = 0.1
@@ -723,7 +723,7 @@ if run_main == True:
 
 results = np.loadtxt(os.path.join(path, "task_4_ground_energys_PROPER.txt"))
 
-run_2 = False
+run_2 = True
 
 if run_2 == True:
 
@@ -771,7 +771,7 @@ if run_2 == True:
 
     plt.figure(figsize=(6, 4.2))
     plt.plot(ds_lin, V_morse, label="Morse fit", color="black")
-    plt.ylabel(r"Ground state energy ($E_h$)", fontsize=13)
+    plt.ylabel(r"Ground state energy (Ha)", fontsize=13)
     plt.xlabel(r"Internuclear Separation $d$ ($a_0$)", fontsize=13)
     plt.tick_params(labelsize=9)
     plt.errorbar(ds, Es, yerr=E_err, fmt="o", color="green", label="Fitted points", capsize=3)
